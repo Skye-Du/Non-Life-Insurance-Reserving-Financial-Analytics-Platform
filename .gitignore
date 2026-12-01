@@ -1,0 +1,18 @@
+# Data (keep folder structure, not the data)
+data/**/*
+!data/**/.gitkeep
+*.duckdb
+*.duckdb.wal
+reports/output/*
+!reports/output/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+.env
+.DS_Store

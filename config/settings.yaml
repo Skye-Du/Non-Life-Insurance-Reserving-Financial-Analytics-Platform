@@ -1,0 +1,17 @@
+paths:
+  raw: data/raw
+  interim: data/interim
+  processed: data/processed
+  database: data/processed/reserving.duckdb
+  reports: reports/output
+
+etl:
+  claims_file: claims.csv
+  policies_file: policies.csv
+  date_format: "%Y-%m-%d"
+
+modelling:
+  origin_grain: Y        # Y = accident year, Q = quarter
+  development_grain: Y
+  methods: [chain_ladder, bornhuetter_ferguson, mack]
+  tail_factor: 1.0

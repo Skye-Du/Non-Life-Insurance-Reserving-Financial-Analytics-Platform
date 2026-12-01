@@ -1,0 +1,26 @@
+[project]
+name = "reserving-platform"
+version = "0.1.0"
+description = "Non-life insurance reserving & financial analytics platform"
+requires-python = ">=3.10"
+dependencies = [
+    "pandas>=2.0",
+    "duckdb>=1.0",
+    "pyyaml>=6.0",
+    "chainladder>=0.8",
+    "streamlit>=1.30",
+    "plotly>=5.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0", "ruff>=0.4", "jupyter"]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
