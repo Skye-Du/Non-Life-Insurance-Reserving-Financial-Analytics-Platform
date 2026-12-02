@@ -1,0 +1,43 @@
+"""Shared dashboard helpers: colours, sidebar filters, formatting."""
+import streamlit as st
+
+from reserving_platform.reporting import kpis
+
+# Colour follows the entity on every page (never re-assigned by rank).
+COLORS = {"chain_ladder": "#257de0", "cape_cod": "#f47230", "actual": "#6b6b6b"}
+LABELS = {"chain_ladder": "Chain ladder", "cape_cod": "Cape Cod", "actual": "Actual (lag 10)"}
+# Chart titles are rendered with st.subheader, so the top margin only has to hold the legend.
+PLOT_LAYOUT = dict(template="plotly_white", hovermode="x unified", margin=dict(t=40, l=10, r=10, b=10),
+                   legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, title_text=""))
+
+
+@st.cache_data
+def _lobs():
+    return kpis.lines_of_business()
+
+
+@st.cache_data
+def _companies(lob):
+    return kpis.companies(lob)
+
+
+def select_lob() -> tuple[str, str]:
+    lobs = _lobs()
+    name = st.sidebar.selectbox("Line of business", lobs.lob_name)
+    return lobs.loc[lobs.lob_name == name, "lob"].item(), name
+
+
+def select_company(lob: str) -> int | None:
+    """Returns None for 'All companies' (industry level)."""
+    cos = _companies(lob)
+    options = ["All companies"] + [f"{r.company_name} ({r.grcode})" for r in cos.itertuples()]
+    choice = st.sidebar.selectbox("Company", options)
+    return None if choice == "All companies" else int(choice.rsplit("(", 1)[1].rstrip(")"))
+
+
+def select_value_type() -> str:
+    return st.sidebar.radio("Loss basis", ["paid", "incurred"], format_func=str.title, horizontal=True)
+
+
+def money(x: float) -> str:
+    return f"{x / 1000:,.1f}m" if abs(x) >= 1000 else f"{x:,.0f}k"   # Schedule P is in $000s

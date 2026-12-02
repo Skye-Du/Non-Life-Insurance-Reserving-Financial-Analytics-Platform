@@ -6,12 +6,22 @@ paths:
   reports: reports/output
 
 etl:
-  claims_file: claims.csv
-  policies_file: policies.csv
-  date_format: "%Y-%m-%d"
+  # CAS Loss Reserving Database (NAIC Schedule P), 1998-2007 release:
+  # https://www.casact.org/publications-research/research/research-resources/loss-reserving-data-pulled-naic-schedule-p
+  file_pattern: "*_pos*.csv"
+  # Last calendar year actually known. Rows after it are the "future" (lower triangle) used for backtesting.
+  valuation_year: 2007
+  lines_of_business:            # filename prefix -> display name
+    comauto: Commercial Auto
+    medmal: Medical Malpractice
+    othliab: Other Liability
+    ppauto: Private Passenger Auto
+    prodliab: Product Liability
+    wkcomp: Workers' Compensation
 
 modelling:
-  origin_grain: Y        # Y = accident year, Q = quarter
-  development_grain: Y
-  methods: [chain_ladder, bornhuetter_ferguson, mack]
-  tail_factor: 1.0
+  # Companies failing these checks are excluded from company-level models
+  min_earned_premium: 1          # total net earned premium over all accident years
+  require_full_triangle: true    # all 10 accident years present
+  # chain_ladder (with Mack std error) and cape_cod are run for each value type
+  values: [paid, incurred]      # paid = CumPaidLoss, incurred = IncurredLosses - BulkLoss

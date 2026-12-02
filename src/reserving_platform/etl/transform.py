@@ -1,39 +1,69 @@
-"""Clean and standardise raw data: types, column names, derived fields, quality checks."""
+"""Clean the Schedule P data: rename, derive reserving fields, flag data-quality issues."""
 import pandas as pd
 
+from reserving_platform.config import get_settings
 
-def standardise_columns(df: pd.DataFrame) -> pd.DataFrame:
-    df = df.copy()
-    df.columns = df.columns.str.strip().str.lower().str.replace(r"[^a-z0-9]+", "_", regex=True)
+COLUMN_MAP = {
+    "GRCODE": "grcode",
+    "GRNAME": "company_name",
+    "AccidentYear": "accident_year",
+    "DevelopmentYear": "calendar_year",
+    "DevelopmentLag": "development_lag",
+    "IncurredLosses": "incurred_loss",        # incl. bulk & IBNR, net, with DCC expenses
+    "CumPaidLoss": "cum_paid_loss",           # cumulative paid, net, with DCC expenses
+    "BulkLoss": "bulk_ibnr",                  # bulk + IBNR reserves
+    "EarnedPremDIR": "earned_prem_direct",    # direct & assumed
+    "EarnedPremCeded": "earned_prem_ceded",
+    "EarnedPremNet": "earned_prem_net",
+    "Single": "is_single_entity",
+    "PostedReserves2007": "posted_reserves_2007",
+}
+
+
+def transform(raw: pd.DataFrame) -> pd.DataFrame:
+    cfg = get_settings()["etl"]
+    df = raw.rename(columns=COLUMN_MAP).copy()
+    df["lob_name"] = df["lob"].map(cfg["lines_of_business"])
+    df["is_single_entity"] = df["is_single_entity"].astype(bool)
+
+    # Derived reserving measures
+    df["reported_incurred"] = df["incurred_loss"] - df["bulk_ibnr"]   # case-incurred basis
+    df["case_reserve"] = df["reported_incurred"] - df["cum_paid_loss"]
+    df = df.sort_values(["lob", "grcode", "accident_year", "development_lag"])
+    df["incr_paid_loss"] = (
+        df.groupby(["lob", "grcode", "accident_year"])["cum_paid_loss"].diff()
+        .fillna(df["cum_paid_loss"])
+    )
+
+    # Upper triangle (known at valuation) vs lower triangle (future, for backtesting)
+    df["is_observed"] = df["calendar_year"] <= cfg["valuation_year"]
+
+    df = add_quality_flags(df)
+    return df.reset_index(drop=True)
+
+
+def add_quality_flags(df: pd.DataFrame) -> pd.DataFrame:
+    """Row-level and company-level data-quality flags. Nothing is dropped here."""
+    df["dq_negative_paid"] = df["cum_paid_loss"] < 0
+    df["dq_negative_case_reserve"] = df["case_reserve"] < 0
+
+    # Premium is repeated on every development lag, so take one row per accident year
+    per_ay = df.drop_duplicates(["lob", "grcode", "accident_year"])
+    company = per_ay.groupby(["lob", "grcode"]).agg(
+        total_prem=("earned_prem_net", "sum"),
+        n_accident_years=("accident_year", "nunique"),
+    )
+    df = df.join(company, on=["lob", "grcode"])
+    df["dq_nonpositive_premium"] = df.pop("total_prem") <= 0
+    df["dq_incomplete_triangle"] = df.pop("n_accident_years") < 10
     return df
 
 
-def transform_claims(df: pd.DataFrame) -> pd.DataFrame:
-    df = standardise_columns(df)
-    # TODO: adapt to the real dataset's columns
-    # Typical fields: claim_id, policy_id, line_of_business, accident_date,
-    # report_date, payment_date, paid_amount, incurred_amount, case_reserve
-    for col in ("accident_date", "report_date", "payment_date"):
-        if col in df:
-            df[col] = pd.to_datetime(df[col], errors="coerce")
-    if "accident_date" in df:
-        df["accident_year"] = df["accident_date"].dt.year
-    if {"accident_date", "payment_date"} <= set(df.columns):
-        # Development period in years (1 = first year)
-        df["development_year"] = df["payment_date"].dt.year - df["accident_date"].dt.year + 1
-    return df.drop_duplicates()
-
-
-def transform_policies(df: pd.DataFrame) -> pd.DataFrame:
-    df = standardise_columns(df)
-    for col in ("inception_date", "expiry_date"):
-        if col in df:
-            df[col] = pd.to_datetime(df[col], errors="coerce")
-    return df.drop_duplicates()
-
-
-def transform(raw: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
-    return {
-        "claims": transform_claims(raw["claims"]),
-        "policies": transform_policies(raw["policies"]),
-    }
+def validate(df: pd.DataFrame) -> None:
+    """Hard checks: fail the pipeline if the data structure is broken."""
+    key = ["lob", "grcode", "accident_year", "development_lag"]
+    dupes = df.duplicated(key).sum()
+    assert dupes == 0, f"{dupes} duplicate rows on {key}"
+    assert (df["calendar_year"] == df["accident_year"] + df["development_lag"] - 1).all(), \
+        "calendar_year != accident_year + development_lag - 1"
+    assert df[list(COLUMN_MAP.values())].notna().all().all(), "unexpected nulls"

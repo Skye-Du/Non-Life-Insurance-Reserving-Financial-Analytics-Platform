@@ -1,66 +1,69 @@
 # Non-Life Insurance Reserving & Financial Analytics Platform
 
-End-to-end pipeline: raw insurance CSVs → ETL → analytical database → actuarial reserving models → reporting dashboard.
+End-to-end reserving pipeline on the CAS Loss Reserving Database: raw NAIC Schedule P CSVs → ETL →
+DuckDB analytical database → chain ladder / Mack / Cape Cod reserving → Streamlit dashboard with backtesting.
 
 ```
- data/raw/*.csv ──► ETL (pandas) ──► DuckDB ──────────────► Reserving models ──► Dashboard
-                    extract           stg_*  (staging)      chain ladder         (Streamlit)
-                    transform         mart_* (marts)        Mack, BF
-                    load              model_* (results) ◄───┘
+ data/raw/*_pos*.csv ─► ETL ─────────────► DuckDB ──────────────────► Reserving models ──► Dashboard
+ (6 lines of business)  extract            stg_schedule_p             chain ladder + Mack   overview
+                        transform          dim_* / fact_* / mart_*    Cape Cod              triangles
+                        validate, load     model_reserve_results ◄────┘                     backtest
+                                           mart_backtest (vs actual)
 ```
+
+## Data
+
+[CAS Loss Reserving Database](https://www.casact.org/publications-research/research/research-resources/loss-reserving-data-pulled-naic-schedule-p),
+accident years 1998-2007, lags 1-10, for commercial auto, medical malpractice, other liability,
+private passenger auto, product liability and workers' compensation. Amounts in USD thousands.
+
+Each file is a **full 10x10 square**. The platform values everything at **31 Dec 2007**: models only see the
+upper triangle (`is_observed`), and the lower triangle is used to **backtest** each method against what
+actually emerged. See [docs/data_dictionary.md](docs/data_dictionary.md) for every column.
 
 ## Project structure
 
 ```
-├── config/settings.yaml          # paths, file names, model parameters
-├── data/
-│   ├── raw/                      # 1. original CSVs (never edited, git-ignored)
-│   ├── interim/                  #    intermediate outputs
-│   ├── processed/                #    DuckDB database file
-│   └── external/                 #    reference data (e.g. industry loss ratios)
+├── config/settings.yaml          # valuation year, line-of-business names, model eligibility rules
+├── data/raw/                     # 1. Schedule P CSVs (git-ignored)
 ├── src/reserving_platform/
-│   ├── config.py
-│   ├── etl/                      # 2. ETL pipeline: extract.py, transform.py, load.py, pipeline.py
-│   ├── database/                 # 3. analytical database connection and helpers
-│   ├── modelling/                # 4. actuarial modelling: triangles.py, methods.py, run_models.py
-│   └── reporting/                #    KPI queries shared by the dashboard and reports
+│   ├── etl/                      # 2. extract (read and stack files), transform (derive and flag), load
+│   ├── database/                 # 3. DuckDB connection and SQL runner
+│   ├── modelling/                # 4. triangles.py, methods.py (chain ladder + Mack, Cape Cod), run_models.py
+│   └── reporting/kpis.py         #    queries used by the dashboard
 ├── sql/
-│   ├── ddl/                      # 3. target star schema (dim_*, fact_*)
-│   └── marts/                    #    reporting and model-input tables, rebuilt on each ETL run
-├── dashboard/                    # 5. reporting dashboard (Streamlit, multi-page)
-├── notebooks/                    #    exploration and analysis
-├── reports/output/               #    exported reports and charts
-├── tests/
-├── docs/                         #    methodology notes and data dictionary
-├── Makefile
-└── pyproject.toml
+│   ├── marts/                    # 3. dims, fact, accident-year and line summaries (run by the ETL)
+│   └── models/                   #    backtest view (run after modelling)
+├── dashboard/                    # 5. app.py (overview), pages/ (triangles, backtest)
+├── tests/                        #    ETL and modelling unit tests
+├── notebooks/  docs/  reports/
+└── Makefile
 ```
 
 ## Quick start
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
-make install
-# put claims.csv / policies.csv in data/raw/ (names set in config/settings.yaml)
-make etl         # CSV -> DuckDB
-make model       # triangles + reserving methods -> model_reserve_results
-make dashboard   # open the dashboard
+make install     # into an activated Python >= 3.10 virtualenv
+make etl         # CSV -> DuckDB  (data/processed/reserving.duckdb)
+make model       # fit models at industry and company level
+make dashboard   # http://localhost:8501
 make test
 ```
 
-## Database layers
+## Modelling
 
-| Layer   | Prefix    | Built by                     | Purpose                                 |
-|---------|-----------|------------------------------|-----------------------------------------|
-| Staging | `stg_`    | `etl/load.py`                | Cleaned, typed copy of raw files        |
-| Marts   | `mart_`   | `sql/marts/*.sql`            | Development data, loss ratios, KPIs     |
-| Results | `model_`  | `modelling/run_models.py`    | Ultimates, IBNR and std errors by method |
+| | |
+|---|---|
+| **Levels** | *industry*: all eligible companies summed per line; *company*: one triangle per company per line |
+| **Bases** | paid (`CumPaidLoss`) and reported incurred (`IncurredLosses - BulkLoss`) |
+| **Methods** | volume-weighted chain ladder with Mack standard errors; Cape Cod with net earned premium as exposure |
+| **Eligibility** | companies with positive premium and all 10 accident years (configurable in `settings.yaml`) |
+| **Backtest** | projected ultimate vs actual at lag 10. No tail factor is applied, so lag 10 is the like-for-like comparison |
 
 ## Roadmap
 
-- [ ] Add the dataset and update column mappings in `etl/transform.py`
-- [ ] Data quality checks (nulls, negative payments, date ordering)
-- [ ] Premium/exposure mapping → loss ratios, Bornhuetter-Ferguson
-- [ ] Incurred triangles, tail factors, actual-vs-expected
-- [ ] Bootstrap ODP for reserve distributions
-- [ ] Dashboard pages: reserve summary, method comparison, KPI trends
+- [ ] Bornhuetter-Ferguson with a priori loss ratios from industry results
+- [ ] Bootstrap ODP reserve distributions and checks on how well those ranges are calibrated
+- [ ] Diagnostics: residual plots, calendar-year effects, paid/incurred ratio checks
+- [ ] Compare against posted reserves (`PostedReserves2007`)
+- [ ] Exportable PDF/Excel reserve report

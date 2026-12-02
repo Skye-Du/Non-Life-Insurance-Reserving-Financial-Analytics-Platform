@@ -1,7 +1,8 @@
 .PHONY: install etl model dashboard test lint all
 
 install:
-	pip install -e ".[dev]"
+	pip install --upgrade pip
+	pip install --prefer-binary -e ".[dev]"
 
 etl:
 	python -m reserving_platform.etl.pipeline
