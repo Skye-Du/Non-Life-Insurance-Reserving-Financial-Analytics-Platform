@@ -44,7 +44,10 @@ def development_frame(losses: cl.Triangle, premium: cl.Triangle) -> pd.DataFrame
     cdf = np.asarray(model.cdf_.set_backend("numpy").values)[:, 0, 0, :]
     n = len(losses.origin)
     per_origin = cdf[:, [n - 1 - i for i in range(n)]]
-    out["cdf"] = np.where(np.isfinite(per_origin), per_origin, np.nan).ravel()
+    # A CDF <= 0 (from negative cumulative values in erratic company triangles) is meaningless and
+    # makes BF's 1 - 1/CDF explode, so treat it as missing.
+    valid = np.isfinite(per_origin) & (per_origin > 0)
+    out["cdf"] = np.where(valid, per_origin, np.nan).ravel()
     return out
 
 

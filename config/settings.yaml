@@ -32,3 +32,24 @@ modelling:
     # (most mature) accident years at that valuation, so it only uses information known then.
     apriori_mature_years: 3
     apriori_override: {}         # fixed ELRs by line, e.g. {medmal: 0.80, wkcomp: 0.70}
+
+close:
+  # Year-end close analysed by the close pack (prior valuation = close year - 1)
+  close_year: 2007
+  # Company-level checks only for companies whose opening booked reserve is at least this (USD 000s)
+  materiality_reserve: 5000
+  # Actual vs expected: flag when |actual - expected| is at least ave_min_amount (USD 000s) and at least
+  # ave_pct_reserve of the opening booked reserve. High severity at ave_high_pct_reserve, or when
+  # |A/E - 1| >= ave_high (ratio used only where expected development is positive).
+  ave_min_amount: 1000
+  ave_pct_reserve: 0.03
+  ave_high_pct_reserve: 0.10
+  ave_high: 0.50
+  pyd_medium: 0.05             # adverse prior-year development as share of opening reserve
+  pyd_high: 0.10
+  reserve_swing: 0.30          # |closing / opening - 1| above this
+
+ai:
+  model: claude-opus-5-5
+  effort: high
+  max_exceptions_in_prompt: 15

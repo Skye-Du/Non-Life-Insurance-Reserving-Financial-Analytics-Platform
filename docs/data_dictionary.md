@@ -55,6 +55,11 @@ One file per line of business. The line is taken from the file name prefix:
 | mart_backtest (view) | model results joined to the actual outcome at the valuation's horizon lag | `sql/models/01` |
 | mart_backtest_summary (view) | valuation x level x lob x value type x method: reserve errors | `sql/models/02` |
 | mart_mack_coverage (view) | valuation x level x lob x value type: Mack 90% interval coverage | `sql/models/03` |
+| close_rollforward | close year x level x lob x company: booked reserve roll-forward | `close/pack.py` |
+| close_ave | close year x level x lob x company x value type: actual vs expected development | `close/pack.py` |
+| close_model_vs_booked | close year x level x lob x company: booked vs model reserves | `close/pack.py` |
+| close_exceptions | close year: rule, severity, level, lob, company, message | `close/pack.py` |
+| close_commentary | one row per AI draft: status (draft / approved / failed_validation), reviewer, rendered text, facts | `close/commentary.py` |
 | mart_reserve_adequacy (view) | level x lob x company at the current valuation: booked, hindsight and modelled reserves and loss ratios | `sql/models/04` |
 
 ### model_reserve_results columns

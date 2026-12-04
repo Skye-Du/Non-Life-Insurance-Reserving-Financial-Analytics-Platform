@@ -31,11 +31,12 @@ actually emerged. See [docs/data_dictionary.md](docs/data_dictionary.md) for eve
 │   ├── etl/                      # 2. extract (read and stack files), transform (derive and flag), load
 │   ├── database/                 # 3. DuckDB connection and SQL runner
 │   ├── modelling/                # 4. triangles.py, methods.py (CL, BF, Cape Cod, Mack), run_models.py
+│   ├── close/                    #    year-end close pack (pack.py) and AI commentary (commentary.py)
 │   └── reporting/kpis.py         #    queries used by the dashboard
 ├── sql/
 │   ├── marts/                    # 3. dims, fact, summaries, reinsurance, calendar year (run by the ETL)
 │   └── models/                   #    backtest and reserve adequacy views (run after modelling)
-├── dashboard/                    # 5. app.py (overview), pages/ (triangles, backtest, reinsurance & financials)
+├── dashboard/                    # 5. app.py (overview), pages/ (triangles, backtest, reinsurance & financials, close pack)
 ├── tests/                        #    ETL and modelling unit tests
 ├── notebooks/  docs/  reports/
 └── Makefile
@@ -47,6 +48,7 @@ actually emerged. See [docs/data_dictionary.md](docs/data_dictionary.md) for eve
 make install     # into an activated Python >= 3.10 virtualenv
 make etl         # CSV -> DuckDB  (data/processed/reserving.duckdb)
 make model       # fit models at industry and company level
+make close       # year-end close pack (add AI commentary: make close-ai)
 make dashboard   # http://localhost:8501
 make test
 ```
@@ -101,6 +103,36 @@ Limits of the data: Schedule P losses are **net of reinsurance only**, so reinsu
 premium side (no gross loss ratios or recoveries). There is no expense data, so no combined ratio.
 `PostedReserves2007` is not used: it varies by line for the same company and does not reconcile to the
 booked reserves in the triangles.
+
+## Year-end close pack and AI commentary
+
+`make close` (or the **Close Pack** dashboard page) builds the reserve close for a year-end
+(`close.close_year`, default 2007) using only data known at that date:
+
+| Section | What it shows | Table |
+|---|---|---|
+| Reserve roll-forward | Opening booked reserve − paid on prior years + prior-year development + new accident year = closing (reconciles exactly) | `close_rollforward` |
+| Actual vs expected | Paid and incurred development in the year vs one year of the prior year-end chain ladder | `close_ave` |
+| Model vs booked | Booked closing reserve vs chain ladder, BF and Cape Cod indications | `close_model_vs_booked` |
+| Exceptions | Rule-based flags with severity: adverse PYD, AvE deviations, booked below all models, large reserve swings | `close_exceptions` |
+
+Thresholds and materiality live under `close:` in `config/settings.yaml`.
+
+**AI commentary** (`make close-ai`, or *Generate new draft* on the dashboard) asks Claude
+(`claude-opus-5-5`, set under `ai:`) to draft the close narrative. Safeguards:
+
+1. **Numbers come from the data.** Claude gets the close figures as keyed facts and must cite each one as
+   `{{key}}`; the code inserts the value. Any digit typed by the model (except a year) or unknown key fails
+   validation, triggering one corrective retry; a second failure is stored as `failed_validation`.
+2. **Human sign-off.** Every commentary is saved as a `draft` in `close_commentary`; it becomes `approved` only
+   when a named reviewer confirms it on the dashboard.
+3. **Audit trail.** Each call is logged to `reports/output/ai_audit_log.jsonl` (model, request id, tokens,
+   prompt and facts hashes, validation result).
+
+Setup: `make install` (installs the `anthropic` SDK), then `export ANTHROPIC_API_KEY=...`.
+`python -m reserving_platform.close.run_close --dry-run` writes the exact prompt to `reports/output/`
+without calling the API. The rest of the platform works without a key. The CAS data is public, so no
+confidential information is sent; a run uses about 7k input tokens.
 
 ## Roadmap
 
