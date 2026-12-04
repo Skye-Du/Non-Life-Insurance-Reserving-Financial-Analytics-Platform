@@ -32,11 +32,14 @@ actually emerged. See [docs/data_dictionary.md](docs/data_dictionary.md) for eve
 │   ├── database/                 # 3. DuckDB connection and SQL runner
 │   ├── modelling/                # 4. triangles.py, methods.py (CL, BF, Cape Cod, Mack), run_models.py
 │   ├── close/                    #    year-end close pack (pack.py) and AI commentary (commentary.py)
+│   ├── assistant/                #    Ask the data: catalog, SQL guard, workflow, benchmark runner
 │   └── reporting/kpis.py         #    queries used by the dashboard
 ├── sql/
 │   ├── marts/                    # 3. dims, fact, summaries, reinsurance, calendar year (run by the ETL)
 │   └── models/                   #    backtest and reserve adequacy views (run after modelling)
-├── dashboard/                    # 5. app.py (overview), pages/ (triangles, backtest, reinsurance & financials, close pack)
+├── dashboard/                    # 5. app.py (overview), pages/ (triangles, backtest, reinsurance & financials,
+│                                 #    close pack, ask the data)
+├── evals/                        #    benchmark questions for the Ask-the-data assistant
 ├── tests/                        #    ETL and modelling unit tests
 ├── notebooks/  docs/  reports/
 └── Makefile
@@ -133,6 +136,30 @@ Setup: `make install` (installs the `anthropic` SDK), then `export ANTHROPIC_API
 `python -m reserving_platform.close.run_close --dry-run` writes the exact prompt to `reports/output/`
 without calling the API. The rest of the platform works without a key. The CAS data is public, so no
 confidential information is sent; a run uses about 7k input tokens.
+
+## Ask the data
+
+The **Ask the Data** dashboard page answers plain-English questions about the database. It is a
+fixed three-step workflow, not a free-running agent:
+
+1. Claude writes one SQL query from the question and a catalog of the allowed tables
+   ([catalog.py](src/reserving_platform/assistant/catalog.py)), or declines if the data cannot answer it.
+2. The query is checked and run in a sandbox ([sql_guard.py](src/reserving_platform/assistant/sql_guard.py)):
+   SELECT only, one statement, allowlisted tables (no staging tables or AI drafts), no file or system
+   functions, then a DuckDB connection that is read-only with external access disabled, a 200-row and
+   15-second limit. A rejected or failing query gets one corrected retry.
+3. Claude answers from the result only; every number in the answer is matched against the result
+   (allowing unit changes such as thousands to $bn) and anything unmatched is flagged to the user.
+
+The SQL, the result table and the token use are shown with every answer, follow-up questions use the
+last three questions as context, and questions and thumbs-up/down feedback are logged to
+`reports/output/assistant_log.jsonl`.
+
+**Benchmark.** [evals/ask_the_data.yaml](evals/ask_the_data.yaml) holds 23 questions with gold SQL across
+lookups, model results, backtesting, financials, the close pack and reinsurance, plus four the assistant
+must decline (off-topic, a forecast, gross data that does not exist, a delete request).
+`make eval-assistant` runs them (about 46 API calls; the runner prints a cost estimate and asks before
+starting) and reports execution accuracy by category and the share of grounded answers.
 
 ## Roadmap
 

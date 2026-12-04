@@ -51,5 +51,7 @@ close:
 
 ai:
   model: claude-opus-5-5
-  effort: high
+  effort: high                 # close commentary
   max_exceptions_in_prompt: 15
+  sql_effort: high             # Ask the data: writing the SQL query
+  answer_effort: medium        # Ask the data: writing the answer from the result

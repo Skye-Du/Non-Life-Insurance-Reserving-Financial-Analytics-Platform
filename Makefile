@@ -1,4 +1,4 @@
-.PHONY: install etl model close close-ai dashboard test lint all
+.PHONY: install etl model close close-ai eval-assistant dashboard test lint all
 
 install:
 	pip install --upgrade pip
@@ -15,6 +15,9 @@ close:
 
 close-ai:
 	python -m reserving_platform.close.run_close --commentary
+
+eval-assistant:
+	python -m reserving_platform.assistant.evaluate
 
 dashboard:
 	streamlit run dashboard/app.py

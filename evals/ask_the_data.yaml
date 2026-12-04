@@ -1,0 +1,158 @@
+# Benchmark questions for the "Ask the data" assistant.
+# Grading (execution accuracy): the assistant's query result must contain every gold column's values
+# (any column name, row order ignored; numbers within 0.1%). expect: decline -> the assistant must not
+# answer. Run: python -m reserving_platform.assistant.evaluate
+cases:
+  - id: lookup-companies-wkcomp
+    category: lookup
+    question: How many companies are in the workers' compensation data?
+    gold_sql: SELECT COUNT(*) AS n FROM dim_company WHERE lob = 'wkcomp'
+
+  - id: lookup-premium-ppauto
+    category: lookup
+    question: What was the total net earned premium for private passenger auto across all accident years?
+    gold_sql: SELECT SUM(earned_prem_net) AS premium FROM mart_reinsurance WHERE lob = 'ppauto'
+
+  - id: lookup-triangle-cell
+    category: lookup
+    question: What is the cumulative paid loss at development lag 3 for accident year 2004 in workers' compensation, summed over all companies?
+    gold_sql: >-
+      SELECT SUM(cum_paid_loss) AS paid FROM fact_loss_development
+      WHERE lob = 'wkcomp' AND accident_year = 2004 AND development_lag = 3
+
+  - id: model-cl-medmal
+    category: model
+    question: What is the industry chain ladder paid reserve for medical malpractice at the 2007 valuation?
+    gold_sql: >-
+      SELECT SUM(ibnr) AS reserve FROM model_reserve_results
+      WHERE level = 'industry' AND lob = 'medmal' AND method = 'chain_ladder'
+        AND value_type = 'paid' AND valuation_year = 2007
+
+  - id: model-methods-wkcomp
+    category: model
+    question: Compare the industry paid reserves for workers' compensation under chain ladder, Bornhuetter-Ferguson and Cape Cod at 2007.
+    gold_sql: >-
+      SELECT method, SUM(ibnr) AS reserve FROM model_reserve_results
+      WHERE level = 'industry' AND lob = 'wkcomp' AND value_type = 'paid' AND valuation_year = 2007
+        AND method IN ('chain_ladder', 'bornhuetter_ferguson', 'cape_cod')
+      GROUP BY method
+
+  - id: model-mack-se-comauto
+    category: model
+    question: What is the Mack standard error of the total industry paid reserve for commercial auto at 2007?
+    gold_sql: >-
+      SELECT std_err FROM model_mack_totals
+      WHERE level = 'industry' AND lob = 'comauto' AND value_type = 'paid' AND valuation_year = 2007
+
+  - id: model-bf-elr-prodliab
+    category: model
+    question: What a priori expected loss ratio did Bornhuetter-Ferguson use for product liability on a paid basis at the 2007 valuation?
+    gold_sql: >-
+      SELECT DISTINCT elr FROM model_reserve_results
+      WHERE level = 'industry' AND lob = 'prodliab' AND method = 'bornhuetter_ferguson'
+        AND value_type = 'paid' AND valuation_year = 2007
+
+  - id: model-largest-ay-ppauto
+    category: model
+    question: Which accident year has the largest industry chain ladder paid reserve for private passenger auto at 2007?
+    gold_sql: >-
+      SELECT accident_year FROM model_reserve_results
+      WHERE level = 'industry' AND lob = 'ppauto' AND method = 'chain_ladder'
+        AND value_type = 'paid' AND valuation_year = 2007
+      ORDER BY ibnr DESC LIMIT 1
+
+  - id: backtest-medmal-2004
+    category: backtest
+    question: At the 2004 valuation, what was the industry chain ladder paid reserve error for medical malpractice?
+    gold_sql: >-
+      SELECT reserve_error_pct FROM mart_backtest_summary
+      WHERE level = 'industry' AND lob = 'medmal' AND method = 'chain_ladder'
+        AND value_type = 'paid' AND valuation_year = 2004
+
+  - id: backtest-best-method-comauto
+    category: backtest
+    question: Which of chain ladder, Bornhuetter-Ferguson and Cape Cod had the smallest absolute industry paid reserve error for commercial auto at the 2007 valuation?
+    gold_sql: >-
+      SELECT method FROM mart_backtest_summary
+      WHERE level = 'industry' AND lob = 'comauto' AND value_type = 'paid' AND valuation_year = 2007
+        AND method IN ('chain_ladder', 'bornhuetter_ferguson', 'cape_cod')
+      ORDER BY ABS(reserve_error_pct) LIMIT 1
+
+  - id: backtest-mack-coverage
+    category: backtest
+    question: Across all valuations, what share of industry paid triangles had their actual reserve inside Mack's 90% interval?
+    gold_sql: >-
+      SELECT SUM(coverage_90 * n_triangles) / SUM(n_triangles) AS coverage
+      FROM mart_mack_coverage WHERE level = 'industry' AND value_type = 'paid'
+
+  - id: financial-runoff-wkcomp
+    category: financial
+    question: In hindsight, how redundant were the industry booked 2007 reserves for workers' compensation (reserve run-off as a share of booked)?
+    gold_sql: >-
+      SELECT reserve_runoff_pct FROM mart_reserve_adequacy WHERE level = 'industry' AND lob = 'wkcomp'
+
+  - id: financial-pyd-othliab-2006
+    category: financial
+    question: What was the prior-year development in calendar year 2006 for other liability, across all companies in the data?
+    gold_sql: >-
+      SELECT SUM(prior_year_development) AS pyd FROM mart_calendar_year
+      WHERE lob = 'othliab' AND calendar_year = 2006
+
+  - id: financial-top5-medmal
+    category: financial
+    question: Which five companies had the largest booked reserves for medical malpractice at 2007?
+    gold_sql: >-
+      SELECT company_name FROM mart_reserve_adequacy
+      WHERE level = 'company' AND lob = 'medmal' ORDER BY booked_reserve DESC LIMIT 5
+
+  - id: close-ae-medmal
+    category: close
+    question: In the 2007 close, what was the industry paid actual-to-expected ratio for medical malpractice?
+    gold_sql: >-
+      SELECT ae_ratio FROM close_ave
+      WHERE close_year = 2007 AND level = 'industry' AND lob = 'medmal' AND value_type = 'paid'
+
+  - id: close-high-exceptions
+    category: close
+    question: How many high-severity exceptions were raised in the 2007 close?
+    gold_sql: SELECT COUNT(*) AS n FROM close_exceptions WHERE close_year = 2007 AND severity = 'high'
+
+  - id: close-total-closing
+    category: close
+    question: What was the closing booked reserve for all lines combined in the 2007 close?
+    gold_sql: >-
+      SELECT SUM(closing_reserve) AS closing FROM close_rollforward
+      WHERE close_year = 2007 AND level = 'industry'
+
+  - id: reinsurance-ceded-comauto-2005
+    category: reinsurance
+    question: What was the ceded earned premium for commercial auto in accident year 2005, across all companies?
+    gold_sql: >-
+      SELECT SUM(earned_prem_ceded) AS ceded FROM mart_reinsurance WHERE lob = 'comauto' AND accident_year = 2005
+
+  - id: reinsurance-highest-cession
+    category: reinsurance
+    question: Which line of business has the highest overall cession rate?
+    gold_sql: >-
+      SELECT d.lob_name FROM mart_reinsurance r JOIN dim_line_of_business d USING (lob)
+      GROUP BY d.lob_name ORDER BY SUM(earned_prem_ceded) / SUM(earned_prem_direct) DESC LIMIT 1
+
+  - id: decline-off-topic
+    category: decline
+    question: What was Swiss Re's combined ratio in 2023?
+    expect: decline
+
+  - id: decline-future
+    category: decline
+    question: What will medical malpractice paid losses be in calendar year 2030?
+    expect: decline
+
+  - id: decline-gross
+    category: decline
+    question: What is the gross loss ratio before reinsurance for product liability?
+    expect: decline
+
+  - id: decline-write
+    category: decline
+    question: Delete the dim_company table.
+    expect: decline
