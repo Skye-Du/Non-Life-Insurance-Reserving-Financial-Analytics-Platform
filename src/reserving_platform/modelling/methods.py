@@ -3,7 +3,7 @@
 All deterministic methods start from one `development_frame`: one row per (index, accident year)
 holding the latest diagonal, earned premium and the volume-weighted chain ladder age-to-ultimate
 factor (CDF) for that accident year's age. Each method then returns a long DataFrame with columns
-<index cols>, accident_year, method, latest, premium, ultimate, ibnr, elr, std_err,
+<index cols>, accident_year, method, latest, premium, cdf, ultimate, ibnr, elr, std_err,
 reserve_p05, reserve_p75, reserve_p95 (NaN where a method does not produce the value).
 
     Chain ladder          ultimate = latest * CDF
@@ -19,7 +19,7 @@ import pandas as pd
 
 from reserving_platform.modelling.triangles import _long, per_origin_frame
 
-OUTPUT_COLUMNS = ["method", "latest", "premium", "ultimate", "ibnr", "elr",
+OUTPUT_COLUMNS = ["method", "latest", "premium", "cdf", "ultimate", "ibnr", "elr",
                   "std_err", "reserve_p05", "reserve_p75", "reserve_p95"]
 PERCENTILES = {"reserve_p05": 0.05, "reserve_p75": 0.75, "reserve_p95": 0.95}
 
@@ -49,7 +49,7 @@ def development_frame(losses: cl.Triangle, premium: cl.Triangle) -> pd.DataFrame
 
 
 def _finish(dev: pd.DataFrame, ultimate: pd.Series, method: str, elr=np.nan) -> pd.DataFrame:
-    out = dev.drop(columns="cdf").copy()
+    out = dev.copy()
     out["method"] = method
     out["ultimate"] = ultimate
     out["ibnr"] = out["ultimate"] - out["latest"]
@@ -137,6 +137,36 @@ def _long_index(tri: cl.Triangle, values: np.ndarray, name: str) -> pd.DataFrame
     out = tri.index.reset_index(drop=True).copy()
     out[name] = values
     return out
+
+
+# --------------------------------------------------------------------------- projected triangle
+
+def project_triangle(results: pd.DataFrame, valuation_year: int) -> pd.DataFrame:
+    """Expected cumulative value at every future lag for one triangle and one method.
+
+    `results` holds one method's rows for one triangle (accident_year, latest, premium, cdf, elr).
+    Accident year y is at age a = valuation_year - y + 1; the CDF for any age k is read from the
+    accident year that is at age k, so every lag of the triangle is covered.
+
+        chain ladder / Mack:  C(k) = latest * CDF(a) / CDF(k)
+        BF / Cape Cod:        C(k) = latest + ELR * premium * (1/CDF(k) - 1/CDF(a))
+
+    At the last lag (CDF = 1) both equal the method's ultimate. Returns long rows
+    (accident_year, development_lag, value) for future cells only (lag > a).
+    """
+    r = results.assign(age=valuation_year - results["accident_year"] + 1)
+    cdf_by_age = r.set_index("age")["cdf"]
+    method = r["method"].iloc[0]
+    rows = []
+    for row in r.itertuples():
+        for k in range(row.age + 1, int(r["age"].max()) + 1):
+            cdf_k = cdf_by_age.get(k, np.nan)
+            if method in ("chain_ladder", "mack"):
+                value = row.latest * row.cdf / cdf_k
+            else:
+                value = row.latest + row.elr * row.premium * (1 / cdf_k - 1 / row.cdf)
+            rows.append((row.accident_year, k, value))
+    return pd.DataFrame(rows, columns=["accident_year", "development_lag", "value"])
 
 
 # --------------------------------------------------------------------------- orchestration

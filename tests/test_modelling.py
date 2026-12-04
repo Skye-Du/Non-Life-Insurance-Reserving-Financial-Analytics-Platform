@@ -122,3 +122,18 @@ def test_run_all_outputs_every_combination(tri):
     assert len(res) == 3 * 4 * 2 * 4
     assert len(totals) == 3 * 2
     assert res.loc[res.level == "industry", "grcode"].isna().all()
+
+
+def test_project_triangle_fills_lower_triangle_to_ultimate(dev):
+    from reserving_platform.modelling.methods import project_triangle
+    valuation = int(dev.accident_year.max())
+    for res in (chain_ladder(dev), bornhuetter_ferguson(dev, 0.7), cape_cod(dev)):
+        one = res[res.grcode == 1]
+        proj = project_triangle(one, valuation).pivot(index="accident_year", columns="development_lag",
+                                                      values="value")
+        assert proj.notna().sum().sum() == 6                     # 4x4 triangle: 3 + 2 + 1 future cells
+        np.testing.assert_allclose(proj[4].dropna().values, one.set_index("accident_year").ultimate.iloc[1:])
+    # exact pattern -> chain ladder reproduces the true cumulative values
+    cl_proj = project_triangle(chain_ladder(dev)[lambda d: d.grcode == 1], valuation)
+    youngest = cl_proj[cl_proj.accident_year == valuation].set_index("development_lag").value
+    np.testing.assert_allclose(youngest.values, 1300 * np.array(PATTERN[1:]))

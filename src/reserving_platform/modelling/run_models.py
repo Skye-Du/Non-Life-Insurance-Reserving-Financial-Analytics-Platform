@@ -42,7 +42,7 @@ def run() -> pd.DataFrame:
     results = pd.concat([p[0] for p in parts], ignore_index=True)
     results = results[KEYS + ["accident_year"] + OUTPUT_COLUMNS]
     totals = pd.concat([p[1] for p in parts], ignore_index=True)
-    totals = totals[KEYS + [c for c in OUTPUT_COLUMNS if c not in ("elr",)]]
+    totals = totals[KEYS + [c for c in OUTPUT_COLUMNS if c not in ("elr", "cdf")]]
 
     with get_connection() as con:
         for name, df in (("model_reserve_results", results), ("model_mack_totals", totals)):

@@ -87,3 +87,31 @@ def triangle(lob: str, grcode: int | None, value_column: str = "cum_paid_loss") 
         GROUP BY ALL
     """)
     return df.pivot(index="accident_year", columns="development_lag", values="value").sort_index()
+
+
+def future_development(lob: str, grcode: int | None, value_type: str, method: str) -> pd.DataFrame:
+    """Lower triangle (accident year x lag) at the current valuation.
+
+    method: a model method name (projected by that method) or "actual" (what really emerged later).
+    """
+    from reserving_platform.modelling.methods import project_triangle
+
+    v = current_valuation()
+    if method == "actual":
+        column = {"paid": "cum_paid_loss", "incurred": "reported_incurred"}[value_type]
+        who = (f"grcode = {int(grcode)}" if grcode is not None else
+               f"grcode IN (SELECT grcode FROM model_reserve_results WHERE level='company' AND lob='{lob}')")
+        long = query(f"""
+            SELECT accident_year, development_lag, SUM({column}) AS value
+            FROM fact_loss_development
+            WHERE lob = '{lob}' AND NOT is_observed AND {who}
+            GROUP BY ALL
+        """)
+    else:
+        res = query(f"""
+            SELECT * FROM model_reserve_results
+            WHERE lob = '{lob}' AND value_type = '{value_type}' AND method = '{method}'
+              AND valuation_year = {v} AND {_who(grcode)}
+        """)
+        long = project_triangle(res, v)
+    return long.pivot(index="accident_year", columns="development_lag", values="value")
