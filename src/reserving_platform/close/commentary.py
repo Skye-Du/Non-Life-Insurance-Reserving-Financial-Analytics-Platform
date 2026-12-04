@@ -20,6 +20,7 @@ import pandas as pd
 
 from reserving_platform.config import get_settings, path
 from reserving_platform.database.connection import get_connection, query
+from reserving_platform.reporting.formatting import money, pct, ratio  # noqa: F401 (re-exported)
 
 PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z0-9_.]+)\s*\}\}")
 YEAR = re.compile(r"\b(19|20)\d{2}\b")
@@ -79,26 +80,6 @@ def _schema(lobs: list[str]) -> dict:
 
 
 # --------------------------------------------------------------------------- facts
-
-def money(k: float) -> str:
-    """USD thousands -> $2.42bn / $412.3m / $950k."""
-    if k is None or pd.isna(k):
-        return "n/a"
-    sign, a = ("-" if k < 0 else ""), abs(k)
-    if a >= 1e6:
-        return f"{sign}${a / 1e6:,.2f}bn"
-    if a >= 1e3:
-        return f"{sign}${a / 1e3:,.1f}m"
-    return f"{sign}${a:,.0f}k"
-
-
-def pct(x: float, signed: bool = False) -> str:
-    return "n/a" if x is None or pd.isna(x) else (f"{x:+.1%}" if signed else f"{x:.1%}")
-
-
-def ratio(x: float) -> str:
-    return "n/a" if x is None or pd.isna(x) else f"{x:.2f}"
-
 
 def build_facts(pack: dict[str, pd.DataFrame], max_exceptions: int) -> dict[str, dict]:
     """Flatten the close pack into {key: {"value": formatted, "description": ...}}."""

@@ -19,12 +19,30 @@ check them ("hindsight" or "actual").
 
 | I want to... | Go to |
 |---|---|
+| Get the key messages for leadership on one page | Executive Summary |
 | See the reserve estimate for a line or company | Reserve Overview |
 | Inspect the development data behind an estimate | Loss Development Triangles |
 | Know which method to trust for a line | Method Backtest |
 | Check whether booked reserves were adequate | Reinsurance & Financial Analytics, *Reserve adequacy* tab |
 | Prepare the year-end reserve close | Year-end Reserve Close Pack |
 | Get a quick figure without building a report | Ask the Data |
+
+## Executive Summary
+
+**What it answers:** the five or six things leadership needs to know about the reserving position, on one page.
+
+**How to read it**
+- The top row gives the headline figures: booked reserve, prior-year development, how adequate booked
+  reserves proved in hindsight, and the number of high-severity close exceptions.
+- Each numbered card is one key message: a headline figure, one or two sentences, a small chart and a link
+  to the page with the detail. The messages are written by the platform from the data, not by AI, and
+  update when the data or close year changes.
+- *Reserving committee commentary* shows the AI-drafted close commentary only after a reviewer has
+  approved it on the Close Pack page.
+- **Download summary** saves the page as a Markdown file for an executive pack or email.
+
+**Watch out for:** "hindsight" uses the companies' own estimates at development year 10. The method and
+range messages come from backtesting 2002-2007 and describe this data, not a general rule.
 
 ## Reserve Overview
 

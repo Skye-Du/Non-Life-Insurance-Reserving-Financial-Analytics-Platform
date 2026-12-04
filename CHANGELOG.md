@@ -1,5 +1,9 @@
 # What's new
 
+## 0.8 - 4 Dec 2026
+- **Executive Summary** page: six key messages with headline figures, small charts and links to the detail,
+  the approved close commentary, and a Markdown download for executive packs.
+
 ## 0.7 - 4 Dec 2026
 - **User guide** (`docs/user_guide.md`) and a **How to read this page** panel on every page.
 - **Give feedback** form in the sidebar of every page.

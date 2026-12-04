@@ -42,8 +42,8 @@ actually emerged. See [docs/data_dictionary.md](docs/data_dictionary.md) for eve
 ├── sql/
 │   ├── marts/                    # 3. dims, fact, summaries, reinsurance, calendar year (run by the ETL)
 │   └── models/                   #    backtest and reserve adequacy views (run after modelling)
-├── dashboard/                    # 5. app.py (overview), pages/ (triangles, backtest, reinsurance & financials,
-│                                 #    close pack, ask the data)
+├── dashboard/                    # 5. app.py (overview), pages/ (executive summary, triangles, backtest,
+│                                 #    reinsurance & financials, close pack, ask the data)
 ├── evals/                        #    benchmark questions for the Ask-the-data assistant
 ├── tests/                        #    ETL and modelling unit tests
 ├── docs/                         #    user guide (also shown in-app) and data dictionary
