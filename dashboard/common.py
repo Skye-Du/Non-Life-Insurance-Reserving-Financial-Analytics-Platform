@@ -4,8 +4,12 @@ import streamlit as st
 from reserving_platform.reporting import kpis
 
 # Colour follows the entity on every page (never re-assigned by rank).
-COLORS = {"chain_ladder": "#257de0", "cape_cod": "#f47230", "actual": "#6b6b6b"}
-LABELS = {"chain_ladder": "Chain ladder", "cape_cod": "Cape Cod", "actual": "Actual (lag 10)"}
+# Categorical slots 1-3 of the reference palette, in fixed order; actual outcome is neutral grey.
+COLORS = {"chain_ladder": "#257de0", "cape_cod": "#f47230", "bornhuetter_ferguson": "#00b894",
+          "actual": "#6b6b6b", "target": "#9c9c9c"}
+LABELS = {"chain_ladder": "Chain ladder", "cape_cod": "Cape Cod", "bornhuetter_ferguson": "Bornhuetter-Ferguson",
+          "mack": "Mack", "actual": "Actual"}
+POINT_METHODS = ["chain_ladder", "bornhuetter_ferguson", "cape_cod"]   # Mack = chain ladder + uncertainty
 # Chart titles are rendered with st.subheader, so the top margin only has to hold the legend.
 PLOT_LAYOUT = dict(template="plotly_white", hovermode="x unified", margin=dict(t=40, l=10, r=10, b=10),
                    legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, title_text=""))

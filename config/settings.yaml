@@ -23,5 +23,12 @@ modelling:
   # Companies failing these checks are excluded from company-level models
   min_earned_premium: 1          # total net earned premium over all accident years
   require_full_triangle: true    # all 10 accident years present
-  # chain_ladder (with Mack std error) and cape_cod are run for each value type
-  values: [paid, incurred]      # paid = CumPaidLoss, incurred = IncurredLosses - BulkLoss
+  values: [paid, incurred]       # paid = CumPaidLoss, incurred = IncurredLosses - BulkLoss
+  # Every method is re-run as at each of these year-ends using only data known then (backtesting).
+  # The current valuation is etl.valuation_year (2007).
+  valuation_years: [2002, 2003, 2004, 2005, 2006, 2007]
+  bornhuetter_ferguson:
+    # A priori ELR per line = industry chain ladder ultimate / premium over the N oldest
+    # (most mature) accident years at that valuation, so it only uses information known then.
+    apriori_mature_years: 3
+    apriori_override: {}         # fixed ELRs by line, e.g. {medmal: 0.80, wkcomp: 0.70}

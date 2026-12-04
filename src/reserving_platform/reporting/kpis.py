@@ -1,7 +1,16 @@
 """KPI queries shared by the dashboard and exported reports."""
 import pandas as pd
 
+from reserving_platform.config import get_settings
 from reserving_platform.database.connection import query
+
+
+def current_valuation() -> int:
+    return int(get_settings()["etl"]["valuation_year"])
+
+
+def valuation_years() -> list[int]:
+    return query("SELECT DISTINCT valuation_year FROM model_reserve_results ORDER BY 1").valuation_year.tolist()
 
 
 def lines_of_business() -> pd.DataFrame:
@@ -24,39 +33,46 @@ def lob_summary(lob: str) -> pd.DataFrame:
     return query(f"SELECT * FROM mart_lob_summary WHERE lob = '{lob}' ORDER BY accident_year")
 
 
-def reserve_results(lob: str, grcode: int | None = None, value_type: str = "paid") -> pd.DataFrame:
-    """Model results by accident year with actual outcome. grcode=None -> industry level."""
-    who = "level = 'industry'" if grcode is None else f"level = 'company' AND grcode = {int(grcode)}"
+def _who(grcode: int | None) -> str:
+    return "level = 'industry'" if grcode is None else f"level = 'company' AND grcode = {int(grcode)}"
+
+
+def reserve_results(lob: str, grcode: int | None = None, value_type: str = "paid",
+                    valuation_year: int | None = None) -> pd.DataFrame:
+    """Results by method and accident year, with the actual outcome. grcode=None -> industry level."""
+    v = valuation_year or current_valuation()
     return query(f"""
         SELECT * FROM mart_backtest
-        WHERE lob = '{lob}' AND value_type = '{value_type}' AND {who}
+        WHERE lob = '{lob}' AND value_type = '{value_type}' AND valuation_year = {int(v)} AND {_who(grcode)}
         ORDER BY method, accident_year
     """)
 
 
-def backtest_scorecard(level: str = "industry") -> pd.DataFrame:
-    """Reserve error vs actual by line, value type and method.
+def mack_totals(lob: str, grcode: int | None = None, value_type: str = "paid",
+                valuation_year: int | None = None) -> pd.Series:
+    """Total reserve, standard error and percentiles across all accident years (one triangle)."""
+    v = valuation_year or current_valuation()
+    df = query(f"""
+        SELECT * FROM model_mack_totals
+        WHERE lob = '{lob}' AND value_type = '{value_type}' AND valuation_year = {int(v)} AND {_who(grcode)}
+    """)
+    return df.iloc[0]
 
-    reserve_error_pct = (predicted reserve - actual reserve) / actual reserve, summed over accident years.
-    For company level, also the median absolute company error.
-    """
+
+def backtest_summary(level: str = "industry", value_type: str = "paid") -> pd.DataFrame:
+    """Reserve error by valuation, line and method (Mack omitted: its point estimate is chain ladder)."""
     return query(f"""
-        WITH by_entity AS (
-            SELECT lob, grcode, value_type, method,
-                   SUM(ibnr) AS predicted_reserve, SUM(actual_reserve) AS actual_reserve
-            FROM mart_backtest WHERE level = '{level}'
-            GROUP BY ALL
-        )
-        SELECT b.lob, d.lob_name, value_type, method,
-               COUNT(*)                                   AS n_triangles,
-               SUM(predicted_reserve)                     AS predicted_reserve,
-               SUM(actual_reserve)                        AS actual_reserve,
-               (SUM(predicted_reserve) - SUM(actual_reserve)) / NULLIF(SUM(actual_reserve), 0)
-                                                          AS reserve_error_pct,
-               MEDIAN(ABS(predicted_reserve - actual_reserve) / NULLIF(ABS(actual_reserve), 0))
-                                                          AS median_abs_error_pct
-        FROM by_entity b JOIN dim_line_of_business d USING (lob)
-        GROUP BY ALL ORDER BY d.lob_name, value_type, method
+        SELECT * FROM mart_backtest_summary
+        WHERE level = '{level}' AND value_type = '{value_type}' AND method != 'mack'
+        ORDER BY lob_name, valuation_year, method
+    """)
+
+
+def mack_coverage(level: str = "industry", value_type: str = "paid") -> pd.DataFrame:
+    return query(f"""
+        SELECT * FROM mart_mack_coverage
+        WHERE level = '{level}' AND value_type = '{value_type}'
+        ORDER BY lob_name, valuation_year
     """)
 
 

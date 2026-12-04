@@ -48,5 +48,22 @@ One file per line of business. The line is taken from the file name prefix:
 | fact_loss_development | lob x company x accident year x lag | `sql/marts/03` |
 | mart_accident_year_summary | lob x company x accident year: position at 2007 vs at lag 10 | `sql/marts/04` |
 | mart_lob_summary (view) | lob x accident year, all companies | `sql/marts/05` |
-| model_reserve_results | level x lob x company x accident year x value type x method | `run_models.py` |
-| mart_backtest (view) | model results joined to actual lag-10 outcome | `sql/models/01` |
+| model_reserve_results | valuation year x level x lob x company x accident year x value type x method | `run_models.py` |
+| model_mack_totals | valuation year x level x lob x company x value type: total Mack reserve, std error, percentiles | `run_models.py` |
+| mart_backtest (view) | model results joined to the actual outcome at the valuation's horizon lag | `sql/models/01` |
+| mart_backtest_summary (view) | valuation x level x lob x value type x method: reserve errors | `sql/models/02` |
+| mart_mack_coverage (view) | valuation x level x lob x value type: Mack 90% interval coverage | `sql/models/03` |
+
+### model_reserve_results columns
+
+| Column | Description |
+|---|---|
+| valuation_year | Year-end the triangle was valued at (only cells with calendar_year <= this were used) |
+| level | `industry` (all eligible companies summed per line) or `company` |
+| method | `chain_ladder`, `bornhuetter_ferguson`, `cape_cod`, `mack` |
+| latest | Losses to date (latest diagonal) |
+| premium | Net earned premium for the accident year |
+| ultimate / ibnr | Projected ultimate (to the valuation's horizon lag) and reserve = ultimate − latest |
+| elr | Expected loss ratio used (BF a priori, Cape Cod estimate) |
+| std_err | Mack standard error of the reserve |
+| reserve_p05 / p75 / p95 | Lognormal reserve percentiles from Mack mean and std error |

@@ -2,48 +2,70 @@
 import plotly.graph_objects as go
 import streamlit as st
 
-from common import COLORS, LABELS, PLOT_LAYOUT, money, select_company, select_lob, select_value_type
+from common import (COLORS, LABELS, PLOT_LAYOUT, POINT_METHODS, money, select_company, select_lob,
+                    select_value_type)
 from reserving_platform.reporting import kpis
 
 st.set_page_config(page_title="Reserving Analytics", layout="wide")
 st.title("Reserve Overview")
-st.caption("CAS Schedule P data, valued at 31 Dec 2007. Amounts in USD thousands.")
 
 try:
+    valuation = kpis.current_valuation()
     lob, lob_name = select_lob()
     grcode = select_company(lob)
     value_type = select_value_type()
     res = kpis.reserve_results(lob, grcode, value_type)
+    tot = kpis.mack_totals(lob, grcode, value_type)
 except Exception as e:  # database not built yet
     st.warning(f"No data yet. Run `make etl model` first. ({e})")
     st.stop()
 
-cl = res[res.method == "chain_ladder"]
-cc = res[res.method == "cape_cod"]
-c = st.columns(4)
-c[0].metric(f"{value_type.title()} to date", money(cl.latest.sum()))
-c[1].metric("Chain ladder reserve", money(cl.ibnr.sum()))
-c[2].metric("Cape Cod reserve", money(cc.ibnr.sum()))
-c[3].metric("Actual reserve needed", money(cl.actual_reserve.sum()),
-            help="Development to lag 10 that actually emerged after 2007 (hidden from the models).")
+st.caption(f"CAS Schedule P data valued at 31 Dec {valuation}. Amounts in USD thousands. "
+           f"Reserves are projected to lag 10 with no tail factor.")
+by_method = {m: res[res.method == m] for m in POINT_METHODS + ["mack"]}
 
+st.subheader("Point estimates")
+c = st.columns(4)
+c[0].metric(f"{value_type.title()} to date", money(by_method["chain_ladder"].latest.sum()))
+for col, m in zip(c[1:], POINT_METHODS):
+    col.metric(f"{LABELS[m]} reserve", money(by_method[m].ibnr.sum()))
+
+st.subheader("Reserve uncertainty (Mack)")
+c = st.columns(4)
+cv = tot.std_err / tot.ibnr if tot.ibnr else float("nan")
+c[0].metric("Standard error", money(tot.std_err), help=f"Coefficient of variation {cv:.1%}")
+c[1].metric("75th percentile reserve", money(tot.reserve_p75))
+c[2].metric("95th percentile reserve", money(tot.reserve_p95))
+c[3].metric("Actual reserve needed", money(by_method["chain_ladder"].actual_reserve.sum()),
+            help="Development to lag 10 that actually emerged after the valuation (hidden from the models).")
+
+# Reserve by accident year: methods side by side, Mack 5-95% range on the chain ladder bar
+mk = by_method["mack"].set_index("accident_year")
 fig = go.Figure()
-for method, d in (("chain_ladder", cl), ("cape_cod", cc)):
-    fig.add_bar(x=d.accident_year, y=d.ultimate, name=LABELS[method], marker_color=COLORS[method],
-                hovertemplate="%{y:,.0f}")
-fig.add_scatter(x=cl.accident_year, y=cl.actual_ultimate, name=LABELS["actual"], mode="lines+markers",
+for m in POINT_METHODS:
+    d = by_method[m]
+    bar = dict(x=d.accident_year, y=d.ibnr, name=LABELS[m], marker_color=COLORS[m],
+               hovertemplate="%{y:,.0f}")
+    if m == "chain_ladder":
+        bar["error_y"] = dict(type="data", symmetric=False, color="#6b6b6b", thickness=1.5, width=4,
+                              array=(mk.reserve_p95 - mk.ibnr).reindex(d.accident_year).values,
+                              arrayminus=(mk.ibnr - mk.reserve_p05).reindex(d.accident_year).values)
+        bar["name"] = "Chain ladder (Mack 90% range)"
+    fig.add_bar(**bar)
+actual = by_method["chain_ladder"]
+fig.add_scatter(x=actual.accident_year, y=actual.actual_reserve, name=LABELS["actual"], mode="lines+markers",
                 line=dict(color=COLORS["actual"], width=2, dash="dot"), marker=dict(size=8),
                 hovertemplate="%{y:,.0f}")
-fig.update_layout(barmode="group", bargap=0.25, bargroupgap=0.08,
-                  xaxis_title="Accident year", yaxis_title="Ultimate (USD 000s)", **PLOT_LAYOUT)
-st.subheader(f"Projected vs actual ultimate by accident year - {lob_name}")
+fig.update_layout(barmode="group", bargap=0.2, bargroupgap=0.08,
+                  xaxis_title="Accident year", yaxis_title="Reserve (USD 000s)", **PLOT_LAYOUT)
+st.subheader(f"Reserve by accident year - {lob_name}")
 st.plotly_chart(fig, width="stretch")
 
 if grcode is None:
     lr = kpis.lob_summary(lob)
     fig = go.Figure()
-    fig.add_scatter(x=lr.accident_year, y=lr.paid_lr_at_valuation, name="Paid LR at 2007", mode="lines+markers",
-                    line=dict(color=COLORS["chain_ladder"], width=2), marker=dict(size=8))
+    fig.add_scatter(x=lr.accident_year, y=lr.paid_lr_at_valuation, name=f"Paid LR at {valuation}",
+                    mode="lines+markers", line=dict(color=COLORS["chain_ladder"], width=2), marker=dict(size=8))
     fig.add_scatter(x=lr.accident_year, y=lr.paid_lr_at_lag10, name="Paid LR at lag 10", mode="lines+markers",
                     line=dict(color=COLORS["actual"], width=2, dash="dot"), marker=dict(size=8))
     fig.update_layout(yaxis_tickformat=".0%", xaxis_title="Accident year", **PLOT_LAYOUT)
@@ -51,5 +73,8 @@ if grcode is None:
     st.plotly_chart(fig, width="stretch")
 
 with st.expander("Table view"):
-    cols = ["accident_year", "method", "latest", "ultimate", "ibnr", "std_err", "actual_ultimate", "pct_error"]
-    st.dataframe(res[cols], width="stretch", hide_index=True)
+    cols = ["accident_year", "method", "latest", "premium", "elr", "ultimate", "ibnr", "std_err",
+            "reserve_p05", "reserve_p95", "actual_reserve", "pct_error"]
+    st.dataframe(res[cols].style.format({c: "{:,.0f}" for c in cols[2:] if c not in ("elr", "pct_error")}
+                                        | {"elr": "{:.3f}", "pct_error": "{:.1%}"}, na_rep=""),
+                 width="stretch", hide_index=True)

@@ -1,36 +1,74 @@
-"""How well did each method predict the reserves that actually emerged?"""
+"""How well did each method predict the reserves that actually emerged, valuation by valuation?"""
 import plotly.graph_objects as go
 import streamlit as st
 
-from common import COLORS, LABELS, PLOT_LAYOUT
+from common import COLORS, LABELS, PLOT_LAYOUT, POINT_METHODS, select_lob
 from reserving_platform.reporting import kpis
 
 st.set_page_config(page_title="Backtest", layout="wide")
 st.title("Method Backtest")
-st.caption("Models see only data known at 31 Dec 2007. Reserve error = (predicted - actual) / actual, "
-           "where actual is development to lag 10 taken from the later diagonals.")
+st.caption("Each valuation year uses only the data known at that year-end. Projections run to the oldest "
+           "accident year's age (lag = valuation year - 1997) and are compared with what actually emerged "
+           "by that lag. Reserve error = (predicted - actual) / actual.")
 
+lob, lob_name = select_lob()
 level = st.sidebar.radio("Level", ["industry", "company"], format_func=str.title)
 value_type = st.sidebar.radio("Loss basis", ["paid", "incurred"], format_func=str.title)
 
-sc = kpis.backtest_scorecard(level)
-sc = sc[sc.value_type == value_type]
+summary = kpis.backtest_summary(level, value_type)
 metric = "reserve_error_pct" if level == "industry" else "median_abs_error_pct"
 metric_label = "Total reserve error" if level == "industry" else "Median absolute company error"
 
+# 1. Error over valuation years for the selected line
+d = summary[summary.lob == lob]
 fig = go.Figure()
-for method in ("chain_ladder", "cape_cod"):
-    d = sc[sc.method == method]
-    fig.add_bar(y=d.lob_name, x=d[metric], name=LABELS[method], orientation="h",
-                marker_color=COLORS[method], hovertemplate="%{x:.1%}")
-fig.add_vline(x=0, line_color="#9c9c9c", line_width=1)
-fig.update_layout(barmode="group", bargap=0.3,
-                  xaxis_tickformat=".0%", **{**PLOT_LAYOUT, "hovermode": "y unified"})
-st.subheader(f"{metric_label} by line - {value_type}")
+for m in POINT_METHODS:
+    dm = d[d.method == m]
+    fig.add_scatter(x=dm.valuation_year, y=dm[metric], name=LABELS[m], mode="lines+markers",
+                    line=dict(color=COLORS[m], width=2), marker=dict(size=8), hovertemplate="%{y:.1%}")
+if level == "industry":
+    fig.add_hline(y=0, line_color=COLORS["target"], line_width=1)
+fig.update_layout(xaxis_title="Valuation year", xaxis_dtick=1, yaxis_tickformat=".0%", **PLOT_LAYOUT)
+st.subheader(f"{metric_label} by valuation year - {lob_name}, {value_type}")
 st.plotly_chart(fig, width="stretch")
 
-with st.expander("Table view", expanded=True):
-    st.dataframe(sc.drop(columns=["lob"]).style.format({
+# 2. All lines at one valuation
+years = sorted(summary.valuation_year.unique())
+v = st.select_slider("Valuation year", options=years, value=years[-1])
+dv = summary[summary.valuation_year == v]
+fig = go.Figure()
+for m in POINT_METHODS:
+    dm = dv[dv.method == m]
+    fig.add_bar(y=dm.lob_name, x=dm[metric], name=LABELS[m], orientation="h",
+                marker_color=COLORS[m], hovertemplate="%{x:.1%}")
+fig.add_vline(x=0, line_color=COLORS["target"], line_width=1)
+fig.update_layout(barmode="group", bargap=0.25, xaxis_tickformat=".0%",
+                  **{**PLOT_LAYOUT, "hovermode": "y unified"})
+st.subheader(f"{metric_label} by line - valued {v}")
+st.plotly_chart(fig, width="stretch")
+
+# 3. Mack calibration
+cov = kpis.mack_coverage(level, value_type)
+by_line = (cov.assign(w=cov.coverage_90 * cov.n_triangles, a=cov.share_above_p95 * cov.n_triangles)
+           .groupby("lob_name")[["w", "a", "n_triangles"]].sum())
+by_line["coverage_90"] = by_line.w / by_line.n_triangles
+by_line["share_above_p95"] = by_line.a / by_line.n_triangles
+fig = go.Figure()
+fig.add_bar(y=by_line.index, x=by_line.coverage_90, orientation="h", name="Inside 90% range",
+            marker_color=COLORS["chain_ladder"], hovertemplate="%{x:.0%}")
+fig.add_vline(x=0.9, line_color=COLORS["target"], line_width=1, line_dash="dash",
+              annotation_text="90% target", annotation_position="top")
+fig.update_layout(xaxis_tickformat=".0%", xaxis_range=[0, 1], showlegend=False,
+                  **{**PLOT_LAYOUT, "hovermode": "y unified"})
+st.subheader("Mack calibration: actual reserve inside the 5th-95th percentile range")
+st.caption("Share of triangles (all valuations) whose actual total reserve fell inside Mack's 90% "
+           "interval. A well-calibrated model is near 90%.")
+st.plotly_chart(fig, width="stretch")
+
+with st.expander("Table view"):
+    st.dataframe(summary.drop(columns=["lob", "level", "value_type"]).style.format({
         "predicted_reserve": "{:,.0f}", "actual_reserve": "{:,.0f}",
-        "reserve_error_pct": "{:.1%}", "median_abs_error_pct": "{:.1%}"}),
+        "reserve_error_pct": "{:.1%}", "median_abs_error_pct": "{:.1%}"}, na_rep=""),
         width="stretch", hide_index=True)
+    st.dataframe(cov.drop(columns=["lob", "level", "value_type"]).style.format({
+        "coverage_90": "{:.0%}", "share_above_p95": "{:.0%}"}), width="stretch", hide_index=True)

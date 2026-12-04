@@ -30,10 +30,19 @@ def eligible_companies() -> pd.DataFrame:
     return query(sql)
 
 
-def load_observed(lob: str | None = None) -> pd.DataFrame:
-    """Upper-triangle (known at valuation) data for eligible companies."""
-    where = f"AND f.lob = '{lob}'" if lob else ""
-    df = query(f"SELECT f.* FROM fact_loss_development f WHERE f.is_observed {where}")
+def load_development(valuation_year: int | None = None, lob: str | None = None) -> pd.DataFrame:
+    """Data known at the end of `valuation_year` (default: the current valuation) for eligible companies.
+
+    Only cells with calendar_year <= valuation_year are returned, so the result is the triangle
+    an actuary would have had at that date. Accident years after the valuation are excluded.
+    """
+    if valuation_year is None:
+        valuation_year = get_settings()["etl"]["valuation_year"]
+    where = f"AND lob = '{lob}'" if lob else ""
+    df = query(f"""
+        SELECT * FROM fact_loss_development
+        WHERE calendar_year <= {int(valuation_year)} {where}
+    """)
     return df.merge(eligible_companies(), on=["lob", "grcode"])
 
 
@@ -59,12 +68,16 @@ def per_origin_frame(tri: cl.Triangle, name: str) -> pd.DataFrame:
     """Long frame of a per-origin result (latest diagonal, ultimate, std err...).
 
     Takes the last development column, so works for both (.., 1) and (.., n_dev) shaped triangles.
-    Returns columns: <index cols>, accident_year, <name>.
+    Returns columns: <index cols>, accident_year, <name>, ordered index-major then origin.
     """
     values = np.asarray(tri.set_backend("numpy").values)[:, 0, :, -1]   # (n_index, n_origin)
+    return _long(tri, values, name)
+
+
+def _long(tri: cl.Triangle, values: np.ndarray, name: str) -> pd.DataFrame:
     idx = tri.index.reset_index(drop=True)
     years = pd.DatetimeIndex(tri.origin.to_timestamp()).year
     out = idx.loc[idx.index.repeat(len(years))].reset_index(drop=True)
     out["accident_year"] = np.tile(years, len(idx))
-    out[name] = values.ravel()
+    out[name] = np.asarray(values, dtype=float).ravel()
     return out

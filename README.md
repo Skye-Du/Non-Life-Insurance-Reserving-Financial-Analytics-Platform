@@ -1,7 +1,8 @@
 # Non-Life Insurance Reserving & Financial Analytics Platform
 
 End-to-end reserving pipeline on the CAS Loss Reserving Database: raw NAIC Schedule P CSVs → ETL →
-DuckDB analytical database → chain ladder / Mack / Cape Cod reserving → Streamlit dashboard with backtesting.
+DuckDB analytical database → chain ladder, Bornhuetter-Ferguson, Cape Cod and Mack reserving → backtesting
+over historical valuations → Streamlit dashboard.
 
 ```
  data/raw/*_pos*.csv ─► ETL ─────────────► DuckDB ──────────────────► Reserving models ──► Dashboard
@@ -29,11 +30,11 @@ actually emerged. See [docs/data_dictionary.md](docs/data_dictionary.md) for eve
 ├── src/reserving_platform/
 │   ├── etl/                      # 2. extract (read and stack files), transform (derive and flag), load
 │   ├── database/                 # 3. DuckDB connection and SQL runner
-│   ├── modelling/                # 4. triangles.py, methods.py (chain ladder + Mack, Cape Cod), run_models.py
+│   ├── modelling/                # 4. triangles.py, methods.py (CL, BF, Cape Cod, Mack), run_models.py
 │   └── reporting/kpis.py         #    queries used by the dashboard
 ├── sql/
 │   ├── marts/                    # 3. dims, fact, accident-year and line summaries (run by the ETL)
-│   └── models/                   #    backtest view (run after modelling)
+│   └── models/                   #    backtest views (run after modelling)
 ├── dashboard/                    # 5. app.py (overview), pages/ (triangles, backtest)
 ├── tests/                        #    ETL and modelling unit tests
 ├── notebooks/  docs/  reports/
@@ -54,15 +55,34 @@ make test
 
 | | |
 |---|---|
+All methods live in [methods.py](src/reserving_platform/modelling/methods.py) and share one development step:
+volume-weighted all-year age-to-ultimate factors (CDFs), no tail factor.
+
+| Method | Ultimate | Notes |
+|---|---|---|
+| **Chain ladder** (deterministic) | `latest × CDF` | |
+| **Bornhuetter-Ferguson** | `latest + ELR × premium × (1 − 1/CDF)` | A priori ELR per line = industry chain ladder ultimate / premium over the 3 oldest accident years at that valuation (or fixed via `apriori_override`) |
+| **Cape Cod** | as BF | ELR estimated per triangle: `Σ latest / Σ (premium / CDF)` |
+| **Mack chain ladder** | chain ladder | Mack (1993) standard error per accident year and in total; 5th/75th/95th percentiles assume a lognormal reserve |
+
+| | |
+|---|---|
 | **Levels** | *industry*: all eligible companies summed per line; *company*: one triangle per company per line |
 | **Bases** | paid (`CumPaidLoss`) and reported incurred (`IncurredLosses - BulkLoss`) |
-| **Methods** | volume-weighted chain ladder with Mack standard errors; Cape Cod with net earned premium as exposure |
 | **Eligibility** | companies with positive premium and all 10 accident years (configurable in `settings.yaml`) |
-| **Backtest** | projected ultimate vs actual at lag 10. No tail factor is applied, so lag 10 is the like-for-like comparison |
+
+### Backtesting over historical valuations
+
+Every method is re-run as at each year-end in `valuation_years` (2002-2007), using only the cells known
+at that date (`calendar_year <= V`). At valuation V the triangle is (V − 1997) × (V − 1997), so methods
+project to lag V − 1997. The actual outcome at that lag comes from the later diagonals of the full square.
+
+- `mart_backtest`: predicted vs actual for each valuation, level, line, company, accident year and method
+- `mart_backtest_summary`: total reserve error (industry) and median absolute error (company)
+- `mart_mack_coverage`: share of triangles whose actual reserve fell inside Mack's 90% interval
 
 ## Roadmap
 
-- [ ] Bornhuetter-Ferguson with a priori loss ratios from industry results
 - [ ] Bootstrap ODP reserve distributions and checks on how well those ranges are calibrated
 - [ ] Diagnostics: residual plots, calendar-year effects, paid/incurred ratio checks
 - [ ] Compare against posted reserves (`PostedReserves2007`)
