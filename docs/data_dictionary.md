@@ -48,11 +48,14 @@ One file per line of business. The line is taken from the file name prefix:
 | fact_loss_development | lob x company x accident year x lag | `sql/marts/03` |
 | mart_accident_year_summary | lob x company x accident year: position at 2007 vs at lag 10 | `sql/marts/04` |
 | mart_lob_summary (view) | lob x accident year, all companies | `sql/marts/05` |
+| mart_reinsurance | lob x company x accident year: direct / ceded / net premium, cession rate, premium flags | `sql/marts/06` |
+| mart_calendar_year | lob x company x calendar year: paid and incurred in year, prior-year development, booked reserve | `sql/marts/07` |
 | model_reserve_results | valuation year x level x lob x company x accident year x value type x method | `run_models.py` |
 | model_mack_totals | valuation year x level x lob x company x value type: total Mack reserve, std error, percentiles | `run_models.py` |
 | mart_backtest (view) | model results joined to the actual outcome at the valuation's horizon lag | `sql/models/01` |
 | mart_backtest_summary (view) | valuation x level x lob x value type x method: reserve errors | `sql/models/02` |
 | mart_mack_coverage (view) | valuation x level x lob x value type: Mack 90% interval coverage | `sql/models/03` |
+| mart_reserve_adequacy (view) | level x lob x company at the current valuation: booked, hindsight and modelled reserves and loss ratios | `sql/models/04` |
 
 ### model_reserve_results columns
 

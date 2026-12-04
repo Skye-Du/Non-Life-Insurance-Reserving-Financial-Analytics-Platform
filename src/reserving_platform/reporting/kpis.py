@@ -115,3 +115,101 @@ def future_development(lob: str, grcode: int | None, value_type: str, method: st
         """)
         long = project_triangle(res, v)
     return long.pivot(index="accident_year", columns="development_lag", values="value")
+
+
+# --------------------------------------------------------------------------- financial & reinsurance
+
+def _company_filter(lob: str, grcode: int | None, alias: str = "") -> str:
+    """Single company, or all eligible (modelled) companies in the line."""
+    a = f"{alias}." if alias else ""
+    if grcode is not None:
+        return f"{a}lob = '{lob}' AND {a}grcode = {int(grcode)}"
+    return (f"{a}lob = '{lob}' AND {a}grcode IN "
+            f"(SELECT grcode FROM model_reserve_results WHERE level = 'company' AND lob = '{lob}')")
+
+
+def reserve_adequacy(level: str = "industry", lob: str | None = None) -> pd.DataFrame:
+    where = f"AND lob = '{lob}'" if lob else ""
+    return query(f"SELECT * FROM mart_reserve_adequacy WHERE level = '{level}' {where} ORDER BY lob_name")
+
+
+def financial_summary(lob: str, grcode: int | None) -> pd.Series:
+    return query(f"SELECT * FROM mart_reserve_adequacy WHERE {_who(grcode)} AND lob = '{lob}'").iloc[0]
+
+
+def loss_ratios_by_accident_year(lob: str, grcode: int | None) -> pd.DataFrame:
+    """Booked (at valuation), hindsight (lag 10) and chain ladder ultimate loss ratios by accident year."""
+    v = current_valuation()
+    return query(f"""
+        WITH s AS (
+            SELECT accident_year, SUM(earned_prem_net) AS prem,
+                   SUM(booked_ultimate_at_valuation) AS booked, SUM(booked_ultimate_at_lag10) AS hindsight
+            FROM mart_accident_year_summary WHERE {_company_filter(lob, grcode)} GROUP BY 1
+        ),
+        m AS (
+            SELECT accident_year, SUM(ultimate) AS cl
+            FROM model_reserve_results
+            WHERE lob = '{lob}' AND {_who(grcode)} AND method = 'chain_ladder'
+              AND value_type = 'paid' AND valuation_year = {v}
+            GROUP BY 1
+        )
+        SELECT s.accident_year, s.prem AS earned_prem_net,
+               s.booked / NULLIF(s.prem, 0)    AS booked_lr,
+               s.hindsight / NULLIF(s.prem, 0) AS hindsight_lr,
+               m.cl / NULLIF(s.prem, 0)        AS cl_lr
+        FROM s JOIN m USING (accident_year) ORDER BY 1
+    """)
+
+
+def calendar_year_results(lob: str, grcode: int | None) -> pd.DataFrame:
+    return query(f"""
+        SELECT calendar_year,
+               SUM(earned_prem_net)        AS earned_prem_net,
+               SUM(paid_in_year)           AS paid_in_year,
+               SUM(incurred_in_year)       AS incurred_in_year,
+               SUM(current_ay_incurred)    AS current_ay_incurred,
+               SUM(prior_year_development) AS prior_year_development,
+               SUM(booked_reserve_end)     AS booked_reserve_end,
+               SUM(incurred_in_year) / NULLIF(SUM(earned_prem_net), 0)       AS calendar_year_lr,
+               SUM(prior_year_development) / NULLIF(SUM(earned_prem_net), 0) AS pyd_pct_premium
+        FROM mart_calendar_year WHERE {_company_filter(lob, grcode)}
+        GROUP BY 1 ORDER BY 1
+    """)
+
+
+def reinsurance_by_accident_year(lob: str, grcode: int | None) -> pd.DataFrame:
+    return query(f"""
+        SELECT accident_year,
+               SUM(earned_prem_direct) AS direct, SUM(earned_prem_ceded) AS ceded, SUM(earned_prem_net) AS net,
+               SUM(earned_prem_ceded) / NULLIF(SUM(earned_prem_direct), 0) AS cession_rate,
+               COUNT(*) FILTER (WHERE dq_negative_ceded OR dq_premium_not_additive) AS n_flagged
+        FROM mart_reinsurance WHERE {_company_filter(lob, grcode)}
+        GROUP BY 1 ORDER BY 1
+    """)
+
+
+def cession_rate_by_line() -> pd.DataFrame:
+    """All companies in the file, by line and accident year."""
+    return query("""
+        SELECT d.lob_name, r.accident_year,
+               SUM(earned_prem_ceded) / NULLIF(SUM(earned_prem_direct), 0) AS cession_rate
+        FROM mart_reinsurance r JOIN dim_line_of_business d USING (lob)
+        GROUP BY ALL ORDER BY 1, 2
+    """)
+
+
+def reinsurance_vs_volatility(lob: str) -> pd.DataFrame:
+    """Per modelled company: average cession rate and volatility of its hindsight net loss ratio."""
+    return query(f"""
+        SELECT c.grcode, c.company_name,
+               SUM(r.earned_prem_direct) AS direct_premium,
+               SUM(r.earned_prem_ceded) / NULLIF(SUM(r.earned_prem_direct), 0) AS cession_rate,
+               STDDEV_SAMP(s.booked_ultimate_at_lag10 / NULLIF(s.earned_prem_net, 0)) AS net_lr_volatility,
+               SUM(s.booked_ultimate_at_lag10) / NULLIF(SUM(s.earned_prem_net), 0)  AS net_lr
+        FROM mart_reinsurance r
+        JOIN mart_accident_year_summary s USING (lob, grcode, accident_year)
+        JOIN dim_company c USING (lob, grcode)
+        WHERE {_company_filter(lob, None, "r")}
+        GROUP BY ALL
+        HAVING SUM(r.earned_prem_direct) > 0 AND MIN(s.earned_prem_net) > 0
+    """)

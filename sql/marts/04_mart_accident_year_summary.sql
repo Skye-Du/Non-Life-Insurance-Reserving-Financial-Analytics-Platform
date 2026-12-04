@@ -13,14 +13,15 @@ WITH latest AS (
 final AS (
     SELECT lob, grcode, accident_year, earned_prem_net,
            cum_paid_loss     AS paid_at_lag10,
-           reported_incurred AS incurred_at_lag10
+           reported_incurred AS incurred_at_lag10,
+           incurred_loss     AS booked_ultimate_at_lag10   -- company's own estimate incl. IBNR
     FROM fact_loss_development
     WHERE development_lag = 10
 )
 SELECT
     f.lob, f.grcode, f.accident_year, l.lag_at_valuation, f.earned_prem_net,
     l.paid_at_valuation, l.incurred_at_valuation, l.booked_ultimate_at_valuation,
-    f.paid_at_lag10, f.incurred_at_lag10,
+    f.paid_at_lag10, f.incurred_at_lag10, f.booked_ultimate_at_lag10,
     l.paid_at_valuation / NULLIF(f.earned_prem_net, 0)  AS paid_lr_at_valuation,
     f.paid_at_lag10     / NULLIF(f.earned_prem_net, 0)  AS paid_lr_at_lag10
 FROM final f

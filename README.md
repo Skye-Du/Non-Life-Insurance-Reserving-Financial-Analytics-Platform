@@ -33,9 +33,9 @@ actually emerged. See [docs/data_dictionary.md](docs/data_dictionary.md) for eve
 │   ├── modelling/                # 4. triangles.py, methods.py (CL, BF, Cape Cod, Mack), run_models.py
 │   └── reporting/kpis.py         #    queries used by the dashboard
 ├── sql/
-│   ├── marts/                    # 3. dims, fact, accident-year and line summaries (run by the ETL)
-│   └── models/                   #    backtest views (run after modelling)
-├── dashboard/                    # 5. app.py (overview), pages/ (triangles, backtest)
+│   ├── marts/                    # 3. dims, fact, summaries, reinsurance, calendar year (run by the ETL)
+│   └── models/                   #    backtest and reserve adequacy views (run after modelling)
+├── dashboard/                    # 5. app.py (overview), pages/ (triangles, backtest, reinsurance & financials)
 ├── tests/                        #    ETL and modelling unit tests
 ├── notebooks/  docs/  reports/
 └── Makefile
@@ -80,6 +80,27 @@ project to lag V − 1997. The actual outcome at that lag comes from the later d
 - `mart_backtest`: predicted vs actual for each valuation, level, line, company, accident year and method
 - `mart_backtest_summary`: total reserve error (industry) and median absolute error (company)
 - `mart_mack_coverage`: share of triangles whose actual reserve fell inside Mack's 90% interval
+
+## Reinsurance & financial analytics
+
+Dashboard page **Reinsurance & Financials** (`dashboard/pages/3_Reinsurance_and_Financials.py`):
+
+| Tab | Content | Source |
+|---|---|---|
+| Financial performance | Booked vs hindsight vs chain ladder loss ratio by accident year; prior-year reserve development by calendar year | `mart_accident_year_summary`, `mart_calendar_year` |
+| Reserve adequacy | Booked and modelled reserves vs the hindsight reserve, by line; distribution of company reserve run-off | `mart_reserve_adequacy` |
+| Reinsurance | Net vs ceded premium, cession rate by line, cession rate vs net loss ratio volatility by company | `mart_reinsurance` |
+
+Definitions:
+- **Booked reserve**: company's own incurred (case + bulk/IBNR) − paid at the valuation.
+- **Hindsight reserve**: the company's booked ultimate re-estimated at lag 10 − paid at the valuation.
+  Booked − hindsight = **reserve run-off** (positive = redundant).
+- **Prior-year development**: change in booked incurred during a calendar year on earlier accident years.
+
+Limits of the data: Schedule P losses are **net of reinsurance only**, so reinsurance is analysed on the
+premium side (no gross loss ratios or recoveries). There is no expense data, so no combined ratio.
+`PostedReserves2007` is not used: it varies by line for the same company and does not reconcile to the
+booked reserves in the triangles.
 
 ## Roadmap
 

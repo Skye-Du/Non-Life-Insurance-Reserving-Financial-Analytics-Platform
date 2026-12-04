@@ -6,7 +6,9 @@ from reserving_platform.reporting import kpis
 # Colour follows the entity on every page (never re-assigned by rank).
 # Categorical slots 1-3 of the reference palette, in fixed order; actual outcome is neutral grey.
 COLORS = {"chain_ladder": "#257de0", "cape_cod": "#f47230", "bornhuetter_ferguson": "#00b894",
-          "actual": "#6b6b6b", "target": "#9c9c9c"}
+          "booked": "#f2a600", "actual": "#6b6b6b", "target": "#9c9c9c"}
+# Fixed categorical order (slots 1-6) for charts whose series are lines of business
+CATEGORICAL = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"]
 LABELS = {"chain_ladder": "Chain ladder", "cape_cod": "Cape Cod", "bornhuetter_ferguson": "Bornhuetter-Ferguson",
           "mack": "Mack", "actual": "Actual"}
 POINT_METHODS = ["chain_ladder", "bornhuetter_ferguson", "cape_cod"]   # Mack = chain ladder + uncertainty
