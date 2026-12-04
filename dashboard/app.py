@@ -2,12 +2,28 @@
 import plotly.graph_objects as go
 import streamlit as st
 
-from common import (COLORS, LABELS, PLOT_LAYOUT, POINT_METHODS, money, select_company, select_lob,
-                    select_value_type)
 from reserving_platform.reporting import kpis
+
+from common import (
+    COLORS,
+    LABELS,
+    PLOT_LAYOUT,
+    POINT_METHODS,
+    feedback_form,
+    money,
+    page_help,
+    select_company,
+    select_lob,
+    select_value_type,
+)
 
 st.set_page_config(page_title="Reserving Analytics", layout="wide")
 st.title("Reserve Overview")
+page_help("Reserve Overview")
+feedback_form("Reserve Overview")
+with st.sidebar.expander("What's new"):
+    from reserving_platform.reporting.feedback import latest_changes
+    st.markdown(latest_changes(1))
 
 try:
     valuation = kpis.current_valuation()
@@ -27,7 +43,7 @@ by_method = {m: res[res.method == m] for m in POINT_METHODS + ["mack"]}
 st.subheader("Point estimates")
 c = st.columns(4)
 c[0].metric(f"{value_type.title()} to date", money(by_method["chain_ladder"].latest.sum()))
-for col, m in zip(c[1:], POINT_METHODS):
+for col, m in zip(c[1:], POINT_METHODS, strict=True):
     col.metric(f"{LABELS[m]} reserve", money(by_method[m].ibnr.sum()))
 
 st.subheader("Reserve uncertainty (Mack)")

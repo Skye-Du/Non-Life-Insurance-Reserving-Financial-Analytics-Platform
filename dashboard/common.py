@@ -47,3 +47,25 @@ def select_value_type() -> str:
 
 def money(x: float) -> str:
     return f"{x / 1000:,.1f}m" if abs(x) >= 1000 else f"{x:,.0f}k"   # Schedule P is in $000s
+
+
+# --------------------------------------------------------------------------- adoption helpers
+
+def page_help(title: str) -> None:
+    """'How to read this page' panel, showing this page's section of docs/user_guide.md."""
+    from reserving_platform.reporting.feedback import guide_section
+    with st.expander("How to read this page"):
+        st.markdown(guide_section(title).replace("$", r"\$"))
+        st.caption("From the user guide: docs/user_guide.md")
+
+
+def feedback_form(page: str) -> None:
+    """Sidebar feedback form on every page; entries go to reports/output/feedback.jsonl."""
+    from reserving_platform.reporting.feedback import record
+    with st.sidebar.expander("Give feedback"):
+        with st.form(f"feedback_{page}", clear_on_submit=True):
+            rating = st.radio("Was this page useful?", ["Yes", "Partly", "No"], horizontal=True)
+            comment = st.text_area("What would make it better?", placeholder="Optional")
+            if st.form_submit_button("Send"):
+                record(page, rating, comment)
+                st.success("Thank you - sent to the platform team.")

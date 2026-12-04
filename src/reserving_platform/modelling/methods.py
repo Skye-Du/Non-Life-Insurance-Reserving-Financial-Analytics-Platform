@@ -17,7 +17,7 @@ import chainladder as cl
 import numpy as np
 import pandas as pd
 
-from reserving_platform.modelling.triangles import _long, per_origin_frame
+from reserving_platform.modelling.triangles import per_origin_frame
 
 OUTPUT_COLUMNS = ["method", "latest", "premium", "cdf", "ultimate", "ibnr", "elr",
                   "std_err", "reserve_p05", "reserve_p75", "reserve_p95"]

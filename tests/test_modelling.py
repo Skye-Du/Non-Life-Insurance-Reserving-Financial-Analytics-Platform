@@ -6,8 +6,14 @@ import pandas as pd
 import pytest
 
 from reserving_platform.modelling.methods import (
-    apriori_elr, bornhuetter_ferguson, cape_cod, chain_ladder, development_frame,
-    lognormal_quantile, mack, run_all,
+    apriori_elr,
+    bornhuetter_ferguson,
+    cape_cod,
+    chain_ladder,
+    development_frame,
+    lognormal_quantile,
+    mack,
+    run_all,
 )
 from reserving_platform.modelling.triangles import build_triangle, industry_triangle
 

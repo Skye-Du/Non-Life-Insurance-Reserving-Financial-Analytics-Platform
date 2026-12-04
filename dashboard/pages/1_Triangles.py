@@ -2,11 +2,14 @@
 import pandas as pd
 import streamlit as st
 
-from common import LABELS, select_company, select_lob
 from reserving_platform.reporting import kpis
+
+from common import LABELS, feedback_form, page_help, select_company, select_lob
 
 st.set_page_config(page_title="Triangles", layout="wide")
 st.title("Loss Development Triangles")
+page_help("Loss Development Triangles")
+feedback_form("Loss Development Triangles")
 
 lob, lob_name = select_lob()
 grcode = select_company(lob)

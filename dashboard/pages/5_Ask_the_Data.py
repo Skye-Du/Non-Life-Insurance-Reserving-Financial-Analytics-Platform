@@ -3,8 +3,12 @@ import streamlit as st
 
 from reserving_platform.assistant.ask import AskResult, ask, record_feedback
 
+from common import feedback_form, page_help
+
 st.set_page_config(page_title="Ask the Data", layout="wide")
 st.title("Ask the Data")
+page_help("Ask the Data")
+feedback_form("Ask the Data")
 st.caption("Ask a question about the reserving data in plain English. Claude writes a read-only SQL query, "
            "the platform runs it in a locked-down sandbox, and Claude answers from the result only. "
            "Every figure is checked against the query result, and the SQL is always shown.")

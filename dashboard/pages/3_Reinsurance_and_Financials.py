@@ -5,11 +5,14 @@ import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
 
-from common import CATEGORICAL, COLORS, LABELS, PLOT_LAYOUT, money, select_company, select_lob
 from reserving_platform.reporting import kpis
+
+from common import CATEGORICAL, COLORS, LABELS, PLOT_LAYOUT, feedback_form, money, page_help, select_company, select_lob
 
 st.set_page_config(page_title="Reinsurance & Financials", layout="wide")
 st.title("Reinsurance & Financial Analytics")
+page_help("Reinsurance & Financial Analytics")
+feedback_form("Reinsurance & Financial Analytics")
 
 lob, lob_name = select_lob()
 grcode = select_company(lob)
@@ -144,7 +147,7 @@ with reins:
 
     cr = kpis.cession_rate_by_line()
     fig = go.Figure()
-    for color, (name, d) in zip(CATEGORICAL, cr.groupby("lob_name")):
+    for color, (name, d) in zip(CATEGORICAL, cr.groupby("lob_name"), strict=False):
         fig.add_scatter(x=d.accident_year, y=d.cession_rate, name=name, mode="lines+markers",
                         line=dict(color=color, width=2), marker=dict(size=8), hovertemplate="%{y:.1%}")
     fig.update_layout(yaxis_tickformat=".0%", xaxis_title="Accident year", xaxis_dtick=1, **PLOT_LAYOUT)

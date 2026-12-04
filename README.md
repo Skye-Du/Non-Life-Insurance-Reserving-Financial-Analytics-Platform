@@ -1,5 +1,7 @@
 # Non-Life Insurance Reserving & Financial Analytics Platform
 
+[![CI](https://github.com/Skye-Du/Non-Life-Insurance-Reserving-Financial-Analytics-Platform/actions/workflows/ci.yml/badge.svg)](https://github.com/Skye-Du/Non-Life-Insurance-Reserving-Financial-Analytics-Platform/actions/workflows/ci.yml)
+
 End-to-end reserving pipeline on the CAS Loss Reserving Database: raw NAIC Schedule P CSVs → ETL →
 DuckDB analytical database → chain ladder, Bornhuetter-Ferguson, Cape Cod and Mack reserving → backtesting
 over historical valuations → Streamlit dashboard.
@@ -11,6 +13,9 @@ over historical valuations → Streamlit dashboard.
                         validate, load     model_reserve_results ◄────┘                     backtest
                                            mart_backtest (vs actual)
 ```
+
+**Using the dashboard?** Start with the [user guide](docs/user_guide.md). Every page also has a
+*How to read this page* panel and a *Give feedback* form; changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Data
 
@@ -41,7 +46,9 @@ actually emerged. See [docs/data_dictionary.md](docs/data_dictionary.md) for eve
 │                                 #    close pack, ask the data)
 ├── evals/                        #    benchmark questions for the Ask-the-data assistant
 ├── tests/                        #    ETL and modelling unit tests
-├── notebooks/  docs/  reports/
+├── docs/                         #    user guide (also shown in-app) and data dictionary
+├── .github/workflows/ci.yml      #    CI: lint + tests on every push and pull request
+├── notebooks/  reports/
 └── Makefile
 ```
 
@@ -160,6 +167,22 @@ lookups, model results, backtesting, financials, the close pack and reinsurance,
 must decline (off-topic, a forecast, gross data that does not exist, a delete request).
 `make eval-assistant` runs them (about 46 API calls; the runner prints a cost estimate and asks before
 starting) and reports execution accuracy by category and the share of grounded answers.
+
+## Development and CI
+
+```bash
+make lint                      # ruff (rules in pyproject.toml)
+make test                      # all tests, including the end-to-end pipeline test
+pytest -m "not e2e"            # unit tests only (about 5 seconds)
+```
+
+[CI](.github/workflows/ci.yml) runs the linter and the full test suite on Python 3.10 and 3.12 for every
+push to `main` and every pull request. The CAS data is not in the repository, so
+[tests/test_pipeline_e2e.py](tests/test_pipeline_e2e.py) generates synthetic Schedule P files
+([tests/synthetic.py](tests/synthetic.py)) and runs ETL, all models, the close pack and every dashboard page
+in a temporary folder (paths are redirected with `RESERVING_PATH_<KEY>` environment variables). AI features
+are tested with a fake client, so CI needs no API key. [tests/test_docs.py](tests/test_docs.py) fails if a
+page's help panel has no matching section in the user guide.
 
 ## Roadmap
 

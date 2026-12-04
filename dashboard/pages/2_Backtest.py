@@ -2,11 +2,14 @@
 import plotly.graph_objects as go
 import streamlit as st
 
-from common import COLORS, LABELS, PLOT_LAYOUT, POINT_METHODS, select_lob
 from reserving_platform.reporting import kpis
+
+from common import COLORS, LABELS, PLOT_LAYOUT, POINT_METHODS, feedback_form, page_help, select_lob
 
 st.set_page_config(page_title="Backtest", layout="wide")
 st.title("Method Backtest")
+page_help("Method Backtest")
+feedback_form("Method Backtest")
 st.caption("Each valuation year uses only the data known at that year-end. Projections run to the oldest "
            "accident year's age (lag = valuation year - 1997) and are compared with what actually emerged "
            "by that lag. Reserve error = (predicted - actual) / actual.")

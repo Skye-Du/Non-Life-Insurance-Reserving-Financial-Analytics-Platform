@@ -5,15 +5,18 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from common import CATEGORICAL, COLORS, PLOT_LAYOUT
 from reserving_platform.close import commentary as cm
 from reserving_platform.close.pack import build_close_pack, save_close_pack
 from reserving_platform.config import get_settings
 from reserving_platform.database.connection import query
 from reserving_platform.reporting import kpis
 
+from common import CATEGORICAL, COLORS, PLOT_LAYOUT, feedback_form, page_help
+
 st.set_page_config(page_title="Close Pack", layout="wide")
 st.title("Year-end Reserve Close Pack")
+page_help("Year-end Reserve Close Pack")
+feedback_form("Year-end Reserve Close Pack")
 
 settings = get_settings()
 # A close needs model results at the prior year-end for actual vs expected

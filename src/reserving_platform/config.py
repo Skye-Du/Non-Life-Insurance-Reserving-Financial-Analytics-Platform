@@ -1,4 +1,5 @@
 """Load project settings from config/settings.yaml."""
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -14,5 +15,10 @@ def get_settings() -> dict:
 
 
 def path(key: str) -> Path:
-    """Resolve a path from the `paths` section relative to the project root."""
-    return PROJECT_ROOT / get_settings()["paths"][key]
+    """Resolve a path from the `paths` section relative to the project root.
+
+    An environment variable RESERVING_PATH_<KEY> (e.g. RESERVING_PATH_DATABASE) overrides the setting,
+    so tests and CI can run the pipeline against a temporary folder.
+    """
+    override = os.environ.get(f"RESERVING_PATH_{key.upper()}")
+    return PROJECT_ROOT / (override or get_settings()["paths"][key])

@@ -25,7 +25,7 @@ def main() -> None:
         try:
             rec = generate_commentary(pack, dry_run=args.dry_run)
         except CommentaryError as e:
-            raise SystemExit(f"Commentary not generated: {e}")
+            raise SystemExit(f"Commentary not generated: {e}") from e
         if args.dry_run:
             print(f"Prompt written to {rec['prompt_file']} ({rec['n_facts']} facts)")
         else:

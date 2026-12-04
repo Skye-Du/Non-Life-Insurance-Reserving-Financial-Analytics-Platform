@@ -16,7 +16,6 @@ import re
 import uuid
 from datetime import datetime, timezone
 
-import numpy as np
 import pandas as pd
 
 from reserving_platform.config import get_settings, path
@@ -273,7 +272,8 @@ def generate_commentary(pack: dict[str, pd.DataFrame], client=None, dry_run: boo
     messages = [{"role": "user", "content": user}]
     usage = {"input_tokens": 0, "output_tokens": 0}
     attempts, errors, response, draft = 0, [], None, None
-    for attempts in (1, 2):
+    for attempt in (1, 2):
+        attempts = attempt
         response, draft = _call(client, cfg["model"], cfg["effort"], schema, messages)
         usage["input_tokens"] += getattr(response.usage, "input_tokens", 0) or 0
         usage["output_tokens"] += getattr(response.usage, "output_tokens", 0) or 0
