@@ -41,7 +41,7 @@ st.caption(f"CAS Schedule P data valued at 31 Dec {valuation}. Amounts in USD th
 by_method = {m: res[res.method == m] for m in POINT_METHODS + ["mack"]}
 
 st.subheader("Point estimates")
-c = st.columns(4)
+c = st.columns(len(POINT_METHODS) + 1)
 c[0].metric(f"{value_type.title()} to date", money(by_method["chain_ladder"].latest.sum()))
 for col, m in zip(c[1:], POINT_METHODS, strict=True):
     col.metric(f"{LABELS[m]} reserve", money(by_method[m].ibnr.sum()))

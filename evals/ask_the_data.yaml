@@ -37,6 +37,22 @@ cases:
         AND method IN ('chain_ladder', 'bornhuetter_ferguson', 'cape_cod')
       GROUP BY method
 
+  - id: model-gbm-wkcomp
+    category: model
+    question: What is the industry paid reserve for workers' compensation under the gradient boosting model at 2007?
+    gold_sql: >-
+      SELECT SUM(ibnr) AS reserve FROM model_reserve_results
+      WHERE level = 'industry' AND lob = 'wkcomp' AND method = 'gradient_boosting'
+        AND value_type = 'paid' AND valuation_year = 2007
+
+  - id: model-blend-weight-ppauto
+    category: model
+    question: In the 2007 learned blend for private passenger auto paid, what weight does chain ladder get for the latest accident year?
+    gold_sql: >-
+      SELECT weight FROM model_blend_weights
+      WHERE lob = 'ppauto' AND value_type = 'paid' AND valuation_year = 2007
+        AND age_bucket = '1' AND method = 'chain_ladder'
+
   - id: model-mack-se-comauto
     category: model
     question: What is the Mack standard error of the total industry paid reserve for commercial auto at 2007?

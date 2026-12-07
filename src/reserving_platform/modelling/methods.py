@@ -185,11 +185,13 @@ def apriori_elr(cl_industry: pd.DataFrame, mature_years: int, overrides: dict | 
 
 
 def run_all(tri: cl.Triangle, industry: cl.Triangle, value_types: list[str],
-            mature_years: int, elr_overrides: dict | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+            mature_years: int, elr_overrides: dict | None = None,
+            include_mack: bool = True) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Run every method for every value type at industry and company level.
 
     Returns (per accident year results, per triangle Mack totals), both with `level`, `lob`,
-    `grcode` (NULL for industry) and `value_type` columns.
+    `grcode` (NULL for industry) and `value_type` columns. include_mack=False skips Mack (faster;
+    used for the extra valuations the learned blend needs), and the totals are then empty.
     """
     results, totals = [], []
     for value in value_types:
@@ -199,16 +201,18 @@ def run_all(tri: cl.Triangle, industry: cl.Triangle, value_types: list[str],
 
         for level, t, dev in (("industry", industry, dev_ind),
                               ("company", tri, development_frame(tri[value], tri["premium"]))):
-            mack_res, mack_tot = mack(t[value], dev)
             frames = [
                 cl_ind if level == "industry" else chain_ladder(dev),
                 bornhuetter_ferguson(dev, dev["lob"].map(elr)),
                 cape_cod(dev),
-                mack_res,
             ]
             extra = {"level": level, "value_type": value}
             if level == "industry":
                 extra["grcode"] = None
+            if include_mack:
+                mack_res, mack_tot = mack(t[value], dev)
+                frames.append(mack_res)
+                totals.append(mack_tot.assign(**extra))
             results += [f.assign(**extra) for f in frames]
-            totals.append(mack_tot.assign(**extra))
-    return pd.concat(results, ignore_index=True), pd.concat(totals, ignore_index=True)
+    return pd.concat(results, ignore_index=True), (pd.concat(totals, ignore_index=True) if totals
+                                                   else pd.DataFrame())

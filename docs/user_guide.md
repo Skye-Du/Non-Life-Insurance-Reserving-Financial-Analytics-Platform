@@ -50,7 +50,8 @@ range messages come from backtesting 2002-2007 and describe this data, not a gen
 uncertain the estimate is.
 
 **How to read it**
-- *Point estimates*: losses to date and the reserve under chain ladder, Bornhuetter-Ferguson (BF) and Cape Cod.
+- *Point estimates*: losses to date and the reserve under chain ladder, Bornhuetter-Ferguson (BF), Cape Cod and
+  the two machine learning (ML) methods: gradient boosting and the learned blend (see Method Backtest).
 - *Reserve uncertainty (Mack)*: the standard error and the 75th / 95th percentile reserve. The 95th percentile
   is a "1 in 20 bad outcome", not a worst case.
 - *Reserve by accident year*: bars per method; the whiskers on the chain ladder bars are Mack's 90% range.
@@ -82,9 +83,14 @@ used at each year-end from 2002 to 2007.
 - *Reserve error by valuation year*: 0% is perfect; above 0% the method over-reserved, below 0% it under-reserved.
 - *Error by line*: the same at one valuation year (use the slider).
 - *Mack calibration*: how often the actual outcome fell inside Mack's 90% range. Well calibrated is about 90%.
+- *Machine learning methods*: **gradient boosting** learns how claims develop from all companies at once.
+  The **learned blend** is a weighted average of the four other methods. The weights chart shows how much
+  it trusts each method for young and mature accident years. The weights are learned only from data known at
+  that year-end. *What drives the gradient boosting model* lists the inputs it relies on most.
 
 **Watch out for:** a method that wins on one line can fail on another (chain ladder is strong on private
-passenger auto but under-reserved medical malpractice by about 50-60%).
+passenger auto but under-reserved medical malpractice by about 50-60%). The ML methods have no reserve
+range yet; use Mack for uncertainty. Gradient boosting is less reliable on the incurred basis.
 
 ## Reinsurance & Financial Analytics
 
@@ -152,6 +158,8 @@ report, check the table under **How this was answered**.
 | Bornhuetter-Ferguson (BF) | Blends an expected loss ratio with emerging losses; stable for recent years |
 | Cape Cod | Like BF, but estimates the expected loss ratio from the data |
 | Mack | Chain ladder plus a statistical estimate of its uncertainty |
+| Gradient boosting (ML) | Machine learning model of claims development trained on all companies together |
+| Learned blend (ML) | Weighted average of the methods, with weights learned from their past accuracy |
 | A/E | Actual / expected development |
 | Cession rate | Share of premium passed to reinsurers |
 

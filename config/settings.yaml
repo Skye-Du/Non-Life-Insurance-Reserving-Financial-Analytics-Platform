@@ -32,6 +32,15 @@ modelling:
     # (most mature) accident years at that valuation, so it only uses information known then.
     apriori_mature_years: 3
     apriori_override: {}         # fixed ELRs by line, e.g. {medmal: 0.80, wkcomp: 0.70}
+  machine_learning:
+    # Gradient boosting on development steps, pooled across companies (modelling/ml.py)
+    gbm: {max_iter: 300, learning_rate: 0.05, max_leaf_nodes: 15, min_samples_leaf: 50, l2_regularization: 1.0}
+    # Learned blend (modelling/blend.py): weights learned from how each method predicted the development
+    # seen over the last N years, using only data known at the valuation
+    blend_methods: [chain_ladder, bornhuetter_ferguson, cape_cod, gradient_boosting]
+    blend_lookback_years: 3
+    blend_min_rows: 30           # observations needed for an age group's own weights (else the line's)
+    blend_shrinkage: 0.1         # pull towards equal weights; 0 = none
 
 close:
   # Year-end close analysed by the close pack (prior valuation = close year - 1)

@@ -3,7 +3,8 @@
 [![CI](https://github.com/Skye-Du/Non-Life-Insurance-Reserving-Financial-Analytics-Platform/actions/workflows/ci.yml/badge.svg)](https://github.com/Skye-Du/Non-Life-Insurance-Reserving-Financial-Analytics-Platform/actions/workflows/ci.yml)
 
 End-to-end reserving pipeline on the CAS Loss Reserving Database: raw NAIC Schedule P CSVs → ETL →
-DuckDB analytical database → chain ladder, Bornhuetter-Ferguson, Cape Cod and Mack reserving → backtesting
+DuckDB analytical database → chain ladder, Bornhuetter-Ferguson, Cape Cod and Mack reserving, plus machine
+learning (gradient boosting and a learned blend of methods) → backtesting
 over historical valuations → Streamlit dashboard.
 
 ```
@@ -93,6 +94,32 @@ project to lag V − 1997. The actual outcome at that lag comes from the later d
 - `mart_backtest_summary`: total reserve error (industry) and median absolute error (company)
 - `mart_mack_coverage`: share of triangles whose actual reserve fell inside Mack's 90% interval
 
+### Machine learning methods
+
+Both run at every valuation and appear in the backtest, dashboard and Ask the Data like the other methods.
+
+| Method | How it works | Code |
+|---|---|---|
+| **Gradient boosting** (`gradient_boosting`) | One scikit-learn `HistGradientBoostingRegressor` per basis predicts next year's incremental loss ratio from line, development year, company size, paid and incurred loss ratio to date, last year's development and the company's and line's usual development. It is trained on all companies at once (small companies borrow strength), weighted by premium and projected year by year to the horizon. | [ml.py](src/reserving_platform/modelling/ml.py) |
+| **Learned blend** (`ml_blend`) | Weighted average of chain ladder, BF, Cape Cod and gradient boosting. Weights (≥ 0, sum to 1, shrunk towards equal) are fitted per line, basis and accident-year age on how well each method, re-run as at V−1 to V−3, predicted the development known at V. | [blend.py](src/reserving_platform/modelling/blend.py) |
+
+**No leakage.** Both use only cells with `calendar_year <= V`. Gradient boosting's company and line averages
+leave out each training row's own target (unit tested). The blend never uses hindsight beyond V; this is why
+three extra valuations (1999-2001) are fitted, without Mack, for the 2002 weights.
+
+**Backtest result** (mean absolute industry reserve error over the 2002-2007 valuations, all six lines):
+
+| Basis | Chain ladder | BF | Cape Cod | Gradient boosting | Learned blend |
+|---|---|---|---|---|---|
+| Paid | 17.9% | 11.2% | 9.6% | 7.6% | **7.2%** |
+| Incurred | 24.0% | 19.2% | 19.8% | 22.6% | **13.4%** |
+
+Gradient boosting does well on paid and is the most accurate method for individual companies on paid
+(median error 34% vs 44-50%). It is weak on incurred, where case reserving practice varies by company. The blend
+learns to lean away from it there, which is the case for blending rather than picking one model. The
+dashboard's Method Backtest page shows the weights and the model's feature importance. Settings are under
+`modelling.machine_learning` in `settings.yaml`. They were not tuned on the backtest.
+
 ## Reinsurance & financial analytics
 
 Dashboard page **Reinsurance & Financials** (`dashboard/pages/3_Reinsurance_and_Financials.py`):
@@ -162,10 +189,10 @@ The SQL, the result table and the token use are shown with every answer, follow-
 last three questions as context, and questions and thumbs-up/down feedback are logged to
 `reports/output/assistant_log.jsonl`.
 
-**Benchmark.** [evals/ask_the_data.yaml](evals/ask_the_data.yaml) holds 23 questions with gold SQL across
-lookups, model results, backtesting, financials, the close pack and reinsurance, plus four the assistant
+**Benchmark.** [evals/ask_the_data.yaml](evals/ask_the_data.yaml) holds 25 questions with gold SQL across
+lookups, model results (including the ML methods), backtesting, financials, the close pack and reinsurance, plus four the assistant
 must decline (off-topic, a forecast, gross data that does not exist, a delete request).
-`make eval-assistant` runs them (about 46 API calls; the runner prints a cost estimate and asks before
+`make eval-assistant` runs them (about 50 API calls; the runner prints a cost estimate and asks before
 starting) and reports execution accuracy by category and the share of grounded answers.
 
 ## Development and CI
@@ -186,6 +213,7 @@ page's help panel has no matching section in the user guide.
 
 ## Roadmap
 
+- [ ] Uncertainty ranges for the ML methods (quantile gradient boosting or bootstrap)
 - [ ] Bootstrap ODP reserve distributions and checks on how well those ranges are calibrated
 - [ ] Diagnostics: residual plots, calendar-year effects, paid/incurred ratio checks
 - [ ] Compare against posted reserves (`PostedReserves2007`)

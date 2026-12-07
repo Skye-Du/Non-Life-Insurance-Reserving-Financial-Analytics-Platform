@@ -68,6 +68,40 @@ st.caption("Share of triangles (all valuations) whose actual total reserve fell 
            "interval. A well-calibrated model is near 90%.")
 st.plotly_chart(fig, width="stretch")
 
+# 4. Machine learning methods: what the blend trusts and what drives gradient boosting
+st.header("Machine learning methods")
+st.caption("Gradient boosting learns claims development from all companies at once. The learned blend "
+           "weights the four methods by how well each predicted the development that has since emerged, "
+           "using only data known at the valuation.")
+weights = kpis.blend_weights(lob, value_type, v)
+blend_methods = [m for m in POINT_METHODS if m in set(weights.method)]
+fig = go.Figure()
+for m in blend_methods:
+    dm = weights[weights.method == m]
+    fig.add_bar(y=dm.age_bucket, x=dm.weight, name=LABELS[m], orientation="h", marker_color=COLORS[m],
+                marker_line=dict(color="white", width=2), hovertemplate="%{x:.0%}")
+fig.update_layout(barmode="stack", xaxis_tickformat=".0%", xaxis_range=[0, 1],
+                  yaxis_title="Accident year age (years of data)", yaxis_type="category",
+                  **{**PLOT_LAYOUT, "hovermode": "y unified"})
+st.subheader(f"Learned blend weights - {lob_name}, {value_type}, valued {v}")
+fallback = weights.drop_duplicates("age_bucket").query("basis != 'age group'")
+st.caption("Age 1 = the latest accident year. "
+           + ("Age groups with too few observations use the line's overall weights "
+              f"({', '.join(fallback.age_bucket)}: {', '.join(sorted(set(fallback.basis)))} weights)."
+              if len(fallback) else "Every age group has enough observations for its own weights."))
+st.plotly_chart(fig, width="stretch")
+
+imp = kpis.ml_importance(value_type)
+imp["share"] = imp.importance.clip(lower=0) / imp.importance.clip(lower=0).sum()
+imp = imp.sort_values("share")
+fig = go.Figure()
+fig.add_bar(y=imp.feature_label, x=imp.share, orientation="h", marker_color=COLORS["gradient_boosting"],
+            hovertemplate="%{x:.1%}", name="")
+fig.update_layout(xaxis_tickformat=".0%", showlegend=False, **{**PLOT_LAYOUT, "hovermode": "y unified"})
+st.subheader(f"What drives the gradient boosting model ({value_type}, valued {kpis.current_valuation()})")
+st.caption("Share of the model's accuracy lost when each input is shuffled (permutation importance).")
+st.plotly_chart(fig, width="stretch")
+
 with st.expander("Table view"):
     st.dataframe(summary.drop(columns=["lob", "level", "value_type"]).style.format({
         "predicted_reserve": "{:,.0f}", "actual_reserve": "{:,.0f}",
@@ -75,3 +109,5 @@ with st.expander("Table view"):
         width="stretch", hide_index=True)
     st.dataframe(cov.drop(columns=["lob", "level", "value_type"]).style.format({
         "coverage_90": "{:.0%}", "share_above_p95": "{:.0%}"}), width="stretch", hide_index=True)
+    st.dataframe(weights.assign(method=weights.method.map(LABELS)).style.format({"weight": "{:.0%}"}),
+                 width="stretch", hide_index=True)

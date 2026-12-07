@@ -21,7 +21,8 @@ basis = st.sidebar.radio("Triangle", list(BASES))
 column, value_type = BASES[basis]
 
 FUTURE_OPTIONS = {"None": None, "Chain ladder": "chain_ladder", "Bornhuetter-Ferguson": "bornhuetter_ferguson",
-                  "Cape Cod": "cape_cod", "Actual outcome (hindsight)": "actual"}
+                  "Cape Cod": "cape_cod", "Gradient boosting (ML)": "gradient_boosting",
+                  "Learned blend (ML)": "ml_blend", "Actual outcome (hindsight)": "actual"}
 future = None
 if value_type:
     choice = st.sidebar.selectbox("Future development", list(FUTURE_OPTIONS),

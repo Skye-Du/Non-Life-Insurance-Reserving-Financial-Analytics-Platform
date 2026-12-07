@@ -76,6 +76,24 @@ def mack_coverage(level: str = "industry", value_type: str = "paid") -> pd.DataF
     """)
 
 
+def blend_weights(lob: str, value_type: str, valuation_year: int | None = None) -> pd.DataFrame:
+    """Learned blend weights by accident-year age group and method."""
+    v = valuation_year or current_valuation()
+    return query(f"""
+        SELECT age_bucket, method, weight, n_obs, basis FROM model_blend_weights
+        WHERE lob = '{lob}' AND value_type = '{value_type}' AND valuation_year = {int(v)}
+        ORDER BY age_bucket, method
+    """)
+
+
+def ml_importance(value_type: str) -> pd.DataFrame:
+    """Gradient boosting permutation importance at the current valuation, largest first."""
+    return query(f"""
+        SELECT feature_label, importance, importance_sd FROM model_ml_importance
+        WHERE value_type = '{value_type}' ORDER BY importance DESC
+    """)
+
+
 def triangle(lob: str, grcode: int | None, value_column: str = "cum_paid_loss") -> pd.DataFrame:
     """Cumulative triangle (accident year x lag), observed cells only. grcode=None -> eligible-company total."""
     who = (f"grcode = {int(grcode)}" if grcode is not None else
@@ -97,7 +115,13 @@ def future_development(lob: str, grcode: int | None, value_type: str, method: st
     from reserving_platform.modelling.methods import project_triangle
 
     v = current_valuation()
-    if method == "actual":
+    if method in ("gradient_boosting", "ml_blend"):     # projected cell by cell, stored by run_models
+        long = query(f"""
+            SELECT accident_year, development_lag, value FROM model_ml_projections
+            WHERE lob = '{lob}' AND value_type = '{value_type}' AND method = '{method}'
+              AND valuation_year = {v} AND {_who(grcode)}
+        """)
+    elif method == "actual":
         column = {"paid": "cum_paid_loss", "incurred": "reported_incurred"}[value_type]
         who = (f"grcode = {int(grcode)}" if grcode is not None else
                f"grcode IN (SELECT grcode FROM model_reserve_results WHERE level='company' AND lob='{lob}')")

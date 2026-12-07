@@ -15,7 +15,8 @@ from reserving_platform.database.connection import query
 from reserving_platform.reporting.formatting import money, pct, ratio
 
 METHOD_NAMES = {"chain_ladder": "chain ladder", "bornhuetter_ferguson": "Bornhuetter-Ferguson",
-                "cape_cod": "Cape Cod"}
+                "cape_cod": "Cape Cod", "gradient_boosting": "gradient boosting (ML)",
+                "ml_blend": "learned blend (ML)"}
 
 
 @dataclass

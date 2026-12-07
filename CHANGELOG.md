@@ -1,5 +1,13 @@
 # What's new
 
+## 0.9 - 7 Dec 2026
+- **Machine learning reserving methods**: gradient boosting (development learned across all companies)
+  and a learned blend of chain ladder, BF, Cape Cod and gradient boosting. Both appear everywhere the other
+  methods do, including the backtest. In the backtest the blend had the lowest average industry error on
+  both paid and incurred.
+- Method Backtest page: blend weights by accident-year age and the gradient boosting model's main drivers.
+- Two Ask the Data benchmark questions on the ML methods (25 in total).
+
 ## 0.8 - 4 Dec 2026
 - **Executive Summary** page: six key messages with headline figures, small charts and links to the detail,
   the approved close commentary, and a Markdown download for executive packs.

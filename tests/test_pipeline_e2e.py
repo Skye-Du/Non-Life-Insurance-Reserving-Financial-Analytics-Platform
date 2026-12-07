@@ -47,7 +47,8 @@ def test_etl_flags_incomplete_company(pipeline):
 
 def test_models_cover_every_method_and_valuation(pipeline):
     res = pipeline["results"]
-    assert set(res.method) == {"chain_ladder", "bornhuetter_ferguson", "cape_cod", "mack"}
+    assert set(res.method) == {"chain_ladder", "bornhuetter_ferguson", "cape_cod", "mack",
+                               "gradient_boosting", "ml_blend"}
     assert set(res.valuation_year) == set(get_settings()["modelling"]["valuation_years"])
     companies = res.query("level == 'company'")[["lob", "grcode"]].drop_duplicates()
     assert len(companies) == 10                           # 2 lines x 5 eligible companies
@@ -80,3 +81,13 @@ def test_dashboard_page_renders(pipeline, page, monkeypatch):
     monkeypatch.syspath_prepend(str(PROJECT_ROOT / "dashboard"))
     at = AppTest.from_file(str(PROJECT_ROOT / page), default_timeout=120).run()
     assert not at.exception, [e.value for e in at.exception]
+
+
+def test_blend_weights_are_valid_and_projections_stored(pipeline):
+    from reserving_platform.database.connection import query
+    w = query("SELECT valuation_year, lob, value_type, age_bucket, SUM(weight) AS s, MIN(weight) AS lo "
+              "FROM model_blend_weights GROUP BY ALL")
+    assert (w.s - 1).abs().max() < 1e-9 and (w.lo >= 0).all()
+    assert set(w.valuation_year) == set(get_settings()["modelling"]["valuation_years"])
+    proj = query("SELECT DISTINCT method FROM model_ml_projections")
+    assert set(proj.method) == {"gradient_boosting", "ml_blend"}

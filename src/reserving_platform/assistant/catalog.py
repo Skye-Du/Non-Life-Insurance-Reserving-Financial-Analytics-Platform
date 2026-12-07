@@ -18,7 +18,10 @@ GENERAL_NOTES = """\
   data, used only for backtesting.
 - level = 'industry' rows are all modelled (eligible) companies summed per line and have grcode NULL;
   level = 'company' rows are one company. Filter level explicitly; do not add industry and company rows.
-- Methods: chain_ladder, bornhuetter_ferguson, cape_cod, mack (mack = chain ladder ultimate plus std error).
+- Methods: chain_ladder, bornhuetter_ferguson, cape_cod, mack (mack = chain ladder ultimate plus std error),
+  gradient_boosting (machine learning model of development pooled across companies) and ml_blend (weighted
+  average of chain_ladder, bornhuetter_ferguson, cape_cod and gradient_boosting; weights learned per line,
+  value type and accident-year age).
   value_type: 'paid' or 'incurred' (incurred = reported/case-incurred).
 - Model results exist for several valuation years (backtesting). For "current" figures use
   valuation_year = 2007.
@@ -41,6 +44,9 @@ TABLES: dict[str, str] = {
                              "accident_year x value_type x method. latest, premium, cdf, ultimate, ibnr "
                              "(= reserve), elr, std_err, reserve percentiles (p05/p75/p95, Mack only).",
     "model_mack_totals": "Mack totals across accident years per triangle: ibnr, std_err, percentiles.",
+    "model_blend_weights": "Learned blend weights per valuation_year x lob x value_type x age_bucket x method "
+                           "(weights sum to 1; basis = age group, line or equal fallback; n_obs = observations).",
+    "model_ml_importance": "Gradient boosting feature importance at the current valuation, per value_type.",
     "mart_backtest": "model_reserve_results joined to the actual outcome at the horizon lag: actual_ultimate, "
                      "actual_reserve, prediction_error, pct_error, in_mack_90_interval.",
     "mart_backtest_summary": "Backtest errors per valuation_year x level x lob x value_type x method: "
