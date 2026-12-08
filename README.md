@@ -151,9 +151,39 @@ booked reserves in the triangles.
 | Reserve roll-forward | Opening booked reserve − paid on prior years + prior-year development + new accident year = closing (reconciles exactly) | `close_rollforward` |
 | Actual vs expected | Paid and incurred development in the year vs one year of the prior year-end chain ladder | `close_ave` |
 | Model vs booked | Booked closing reserve vs chain ladder, BF and Cape Cod indications | `close_model_vs_booked` |
-| Exceptions | Rule-based flags with severity: adverse PYD, AvE deviations, booked below all models, large reserve swings | `close_exceptions` |
+| Exceptions | Rule-based flags with severity: adverse PYD, AvE deviations, booked below all models, large reserve swings, plus ANOMALY flags | `close_exceptions` |
+| Unusual patterns (ML) | Isolation Forest anomaly scores, drivers and a hindsight check | `close_anomalies`, `close_anomaly_validation` |
 
 Thresholds and materiality live under `close:` in `config/settings.yaml`.
+
+### Anomaly detection
+
+The rules test one measure at a time. [anomaly.py](src/reserving_platform/close/anomaly.py) also looks at
+each company's movements in the close year together and flags the combinations that are rare for its line.
+- **Features:** nine per company, all known at the close: PYD, reserve change, paid and incurred A/E gaps,
+  paid-to-incurred shift at equal ages, IBNR-share shift, new accident year loss ratio vs the company's usual,
+  premium change, and accident years whose paid went down.
+- **Scaling:** each feature becomes a robust z-score within its line (median and MAD), with a minimum scale
+  so immaterial moves never look extreme. One scikit-learn `IsolationForest` then covers all lines.
+- **Flags:** the most unusual 5% of material companies get an `ANOMALY` exception (medium severity), with
+  the measures furthest from the line's typical company written out as drivers.
+
+**Hindsight check** (`close_anomaly_validation`, written by `make close`, close years 2003-2007). This uses
+data after each close, so it checks the model and is not an input to it. The outcome measured is the share of
+material companies whose booked reserve differed from the hindsight reserve (booked incurred at development
+year 10) by more than 20%:
+
+| Group | Company-years | Run-off beyond ±20% | Median abs. run-off |
+|---|---|---|---|
+| Flagged by anomaly model | 56 | 55% | 22% |
+| High-severity rule exception | 539 | 54% | 22% |
+| Neither | 519 | 45% | 18% |
+
+The anomaly model finds companies as likely to see large run-off as the high-severity rules do, with
+about a tenth of the flags. Only 6 of the 56 flagged company-years had no high-severity rule exception, so its
+main value is ranking: it picks out the most unusual of the roughly 100 companies a year that the rules flag,
+with reasons. The signal is moderate and the flagged sample is small, so treat it as a way to prioritise
+review, not a predictor of reserve deficiency.
 
 **AI commentary** (`make close-ai`, or *Generate new draft* on the dashboard) asks Claude
 (`claude-opus-5-5`, set under `ai:`) to draft the close narrative. Safeguards:
@@ -213,6 +243,7 @@ page's help panel has no matching section in the user guide.
 
 ## Roadmap
 
+- [ ] Anomaly detection on individual triangle cells (data quality at load time)
 - [ ] Uncertainty ranges for the ML methods (quantile gradient boosting or bootstrap)
 - [ ] Bootstrap ODP reserve distributions and checks on how well those ranges are calibrated
 - [ ] Diagnostics: residual plots, calendar-year effects, paid/incurred ratio checks

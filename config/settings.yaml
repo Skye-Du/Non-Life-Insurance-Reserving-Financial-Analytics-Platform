@@ -57,6 +57,11 @@ close:
   pyd_medium: 0.05             # adverse prior-year development as share of opening reserve
   pyd_high: 0.10
   reserve_swing: 0.30          # |closing / opening - 1| above this
+  anomaly:                     # Isolation Forest on each company's movements in the year (close/anomaly.py)
+    share_flagged: 0.05        # flag the most unusual 5% of material companies (rule ANOMALY, medium)
+    min_abs_z: 2.0             # a feature is named as a driver if at least this far from the line's typical
+    max_drivers: 3
+    n_estimators: 300
 
 ai:
   model: claude-opus-5-5

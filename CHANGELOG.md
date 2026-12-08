@@ -1,5 +1,13 @@
 # What's new
 
+## 0.10 - 8 Dec 2026
+- **Anomaly detection in the close pack**: a machine learning model flags companies whose movements in the
+  year are unusual for their line, with the reasons in plain words (new tab *Unusual patterns (ML)*,
+  rule ANOMALY in Exceptions).
+- Hindsight check: companies the model flagged saw large later reserve run-off as often as those with
+  high-severity rule exceptions, from a tenth as many flags. Most were also flagged by a rule, so the main
+  use is deciding which of those to review first.
+
 ## 0.9 - 7 Dec 2026
 - **Machine learning reserving methods**: gradient boosting (development learned across all companies)
   and a learned blend of chain ladder, BF, Cape Cod and gradient boosting. Both appear everywhere the other

@@ -47,6 +47,9 @@ chain ladder expected. A/E above one means more development than expected.
 - Model reserves (chain ladder, Bornhuetter-Ferguson, Cape Cod) are paid-basis projections to \
 development lag ten with no tail factor, so they understate long-tailed lines; treat a booked \
 reserve above them with that caveat in mind.
+- ANOMALY exceptions come from a machine learning model (Isolation Forest) that flags companies whose \
+combination of movements in the year is unusual for their line. They are prompts for review, not \
+findings of error; the detail lists the measures that stood out.
 
 Output
 - headline: one sentence, at most 25 words.
@@ -112,6 +115,8 @@ def build_facts(pack: dict[str, pd.DataFrame], max_exceptions: int) -> dict[str,
         "Change in booked reserve over the year")
     put("total.n_exceptions", str(len(ex)), "Number of exceptions raised")
     put("total.n_high", str(int((ex.severity == "high").sum())), "Number of high-severity exceptions")
+    put("total.n_anomalies", str(int((ex.rule == "ANOMALY").sum())),
+        "Number of companies flagged as unusual by the anomaly model (rule ANOMALY)")
 
     for lob, r in roll.iterrows():
         n = names[lob]

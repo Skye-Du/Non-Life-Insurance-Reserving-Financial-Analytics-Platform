@@ -58,7 +58,10 @@ TABLES: dict[str, str] = {
                          "(opening, paid_on_prior_years, prior_year_development, new_ay_reserve, closing).",
     "close_ave": "Year-end close: actual vs expected paid/incurred development in the close year (ae_ratio).",
     "close_model_vs_booked": "Year-end close: booked closing reserve vs chain ladder / BF / Cape Cod reserves.",
-    "close_exceptions": "Year-end close exceptions: rule, severity, level, lob, grcode, message.",
+    "close_exceptions": "Year-end close exceptions: rule, severity, level, lob, grcode, message. "
+                        "rule ANOMALY = flagged by the anomaly model.",
+    "close_anomalies": "Year-end close anomaly model per company: anomaly_score (higher = more unusual), rank "
+                       "among material companies, flagged, drivers (text), the features and their z_ scores.",
 }
 
 # Low-cardinality columns whose distinct values are listed in the catalog

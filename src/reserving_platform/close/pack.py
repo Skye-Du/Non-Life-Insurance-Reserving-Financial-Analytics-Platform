@@ -6,11 +6,13 @@ Tables written (all with a close_year column; grcode NULL = industry, i.e. all e
     close_rollforward   booked reserve roll-forward per line / company
     close_ave           actual vs expected paid & incurred development in the close year
     close_model_vs_booked  booked reserve vs chain ladder / BF / Cape Cod reserve at the close
-    close_exceptions    rule-based exceptions with severity
+    close_exceptions    rule-based exceptions with severity, plus ANOMALY flags from close/anomaly.py
+    close_anomalies     anomaly score, features and drivers per company (Isolation Forest)
 """
 import numpy as np
 import pandas as pd
 
+from reserving_platform.close.anomaly import anomaly_exceptions, detect_anomalies
 from reserving_platform.config import get_settings
 from reserving_platform.database.connection import get_connection, query
 from reserving_platform.modelling.methods import project_triangle
@@ -146,8 +148,10 @@ def model_vs_booked(close_year: int, roll: pd.DataFrame) -> pd.DataFrame:
 
 # --------------------------------------------------------------------------- exceptions
 
-def exceptions(roll: pd.DataFrame, ave: pd.DataFrame, mvb: pd.DataFrame) -> pd.DataFrame:
-    """Rule-based exceptions. Company-level rules apply only above the materiality threshold."""
+def exceptions(roll: pd.DataFrame, ave: pd.DataFrame, mvb: pd.DataFrame,
+               anom: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Rule-based exceptions, plus anomaly flags if given. Company-level checks apply only above the
+    materiality threshold."""
     c = get_settings()["close"]
     material = roll.loc[(roll.level == "industry") | (roll.opening_reserve >= c["materiality_reserve"]),
                         ["level", "lob", "grcode"]]
@@ -186,6 +190,8 @@ def exceptions(roll: pd.DataFrame, ave: pd.DataFrame, mvb: pd.DataFrame) -> pd.D
                 f"Booked reserve is below all three model indications "
                 f"({r.booked_reserve / r.model_min - 1:+.1%} vs the lowest)", r.booked_reserve / r.model_min - 1)
 
+    if anom is not None:
+        rows += anomaly_exceptions(anom)
     ex = pd.DataFrame(rows, columns=["rule", "severity", "level", "lob", "grcode", "message", "value"])
     ex["grcode"] = ex["grcode"].astype("Int64")
     ex["exception_id"] = (ex.rule + "-" + ex.lob + "-"
@@ -205,8 +211,10 @@ def build_close_pack(close_year: int | None = None) -> dict[str, pd.DataFrame]:
     roll = rollforward(y)
     ave = actual_vs_expected(y)
     mvb = model_vs_booked(y, roll)
-    ex = exceptions(roll, ave, mvb).assign(close_year=y)
-    return {"close_rollforward": roll, "close_ave": ave, "close_model_vs_booked": mvb, "close_exceptions": ex}
+    anom = detect_anomalies(y, roll, ave)
+    ex = exceptions(roll, ave, mvb, anom).assign(close_year=y)
+    return {"close_rollforward": roll, "close_ave": ave, "close_model_vs_booked": mvb, "close_exceptions": ex,
+            "close_anomalies": anom}
 
 
 def save_close_pack(pack: dict[str, pd.DataFrame]) -> None:

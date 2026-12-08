@@ -59,6 +59,8 @@ One file per line of business. The line is taken from the file name prefix:
 | close_ave | close year x level x lob x company x value type: actual vs expected development | `close/pack.py` |
 | close_model_vs_booked | close year x level x lob x company: booked vs model reserves | `close/pack.py` |
 | close_exceptions | close year: rule, severity, level, lob, company, message | `close/pack.py` |
+| close_anomalies | close year x company: anomaly features, robust z-scores (z_*), anomaly_score, rank, flagged, drivers | `close/anomaly.py` |
+| close_anomaly_validation | close year x group: hindsight run-off of flagged vs other material companies | `close/anomaly.py` |
 | close_commentary | one row per AI draft: status (draft / approved / failed_validation), reviewer, rendered text, facts | `close/commentary.py` |
 | model_blend_weights | valuation x lob x value type x age bucket x method: learned blend weight, n_obs, basis (age group / line / equal) | `modelling/blend.py` |
 | model_ml_importance | current valuation x value type x feature: gradient boosting permutation importance | `modelling/ml.py` |

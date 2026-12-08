@@ -91,3 +91,11 @@ def test_blend_weights_are_valid_and_projections_stored(pipeline):
     assert set(w.valuation_year) == set(get_settings()["modelling"]["valuation_years"])
     proj = query("SELECT DISTINCT method FROM model_ml_projections")
     assert set(proj.method) == {"gradient_boosting", "ml_blend"}
+
+
+def test_close_pack_scores_anomalies_and_hindsight_check_runs(pipeline):
+    from reserving_platform.close.anomaly import hindsight_check
+    anom = pipeline["pack"]["close_anomalies"]
+    assert len(anom) == 10 and anom.anomaly_score.notna().all()      # every eligible company is scored
+    check = hindsight_check([get_settings()["close"]["close_year"]])
+    assert set(check.group) == {"Flagged by anomaly model", "High-severity rule exception", "Neither"}

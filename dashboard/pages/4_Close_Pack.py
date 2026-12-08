@@ -58,8 +58,9 @@ c[2].metric("Prior-year development", cm.money(tot.prior_year_development),
             help="Change in booked incurred on earlier accident years. Negative = favourable (release).")
 c[3].metric("Exceptions", f"{len(exc)}", delta=f"{(exc.severity == 'high').sum()} high", delta_color="off")
 
-overview, ave_tab, models_tab, exc_tab, ai_tab = st.tabs(
-    ["Reserve roll-forward", "Actual vs expected", "Model vs booked", "Exceptions", "AI commentary"])
+overview, ave_tab, models_tab, exc_tab, anom_tab, ai_tab = st.tabs(
+    ["Reserve roll-forward", "Actual vs expected", "Model vs booked", "Exceptions", "Unusual patterns (ML)",
+     "AI commentary"])
 
 # --------------------------------------------------------------------------- roll-forward
 with overview:
@@ -137,6 +138,78 @@ with exc_tab:
                f"{cm.money(settings['close']['materiality_reserve'])}; thresholds are in config/settings.yaml.")
     st.dataframe(e[["severity", "rule", "line", "company", "message", "exception_id"]],
                  width="stretch", hide_index=True, height=480)
+
+# --------------------------------------------------------------------------- anomaly detection
+with anom_tab:
+    from reserving_platform.close.anomaly import FEATURES, fmt
+
+    anom = load("close_anomalies")
+    if anom.empty:
+        st.info(f"The {year} close pack was built before anomaly detection was added.")
+        if st.button(f"Rebuild {year} close pack", key="rebuild_anomalies"):
+            with st.spinner("Rebuilding close pack..."):
+                save_close_pack(build_close_pack(year))
+            st.rerun()
+    else:
+        companies = query("SELECT lob, grcode, company_name FROM dim_company")
+        flagged = (anom[anom.flagged].merge(companies, on=["lob", "grcode"], how="left")
+                   .assign(line=lambda d: d.lob.map(names)).sort_values("rank"))
+        st.caption(f"An Isolation Forest scores how unusual each company's movements in {year} are compared "
+                   f"with the other companies in its line, looking at all measures together. The most unusual "
+                   f"{len(flagged)} of {int(anom.material.sum())} material companies are flagged (rule ANOMALY "
+                   f"in Exceptions). Drivers are the measures furthest from the line's typical company.")
+        st.subheader(f"Most unusual companies at 31 Dec {year}")
+        st.dataframe(flagged[["rank", "line", "company_name", "opening_reserve", "anomaly_score", "drivers"]]
+                     .rename(columns={"company_name": "company"})
+                     .style.format({"opening_reserve": "{:,.0f}", "anomaly_score": "{:.3f}"}),
+                     width="stretch", hide_index=True)
+
+        # Heatmap: how far each flagged company is from its line's typical company, measure by measure
+        cols = list(FEATURES)
+        rows = flagged.company_name.str.slice(0, 32) + " (" + flagged.line + ")"
+        z = flagged[[f"z_{c}" for c in cols]].to_numpy()
+        hover = [[f"{FEATURES[c][0]}: {fmt(r[c], FEATURES[c][1])}, {r[f'z_{c}']:+.1f} robust SDs from typical"
+                  for c in cols] for _, r in flagged.iterrows()]
+        fig = go.Figure(go.Heatmap(
+            z=z, x=[FEATURES[c][0] for c in cols], y=rows, zmid=0, zmin=-10, zmax=10,
+            colorscale=[[0, COLORS["chain_ladder"]], [0.5, "#e8e8e8"], [1, COLORS["cape_cod"]]],
+            xgap=2, ygap=2, text=hover, hovertemplate="%{y}<br>%{text}<extra></extra>",
+            colorbar=dict(title="Robust SDs", thickness=12)))
+        fig.update_layout(**{**PLOT_LAYOUT, "hovermode": "closest"}, height=120 + 32 * len(flagged),
+                          yaxis_autorange="reversed", xaxis_tickangle=-30)
+        st.subheader("Why they were flagged")
+        st.caption("Distance from the line's typical company in robust standard deviations (capped at 10). "
+                   "Orange = above typical, blue = below, grey = typical.")
+        st.plotly_chart(fig, width="stretch")
+
+        try:
+            check = query("SELECT * FROM close_anomaly_validation")
+        except Exception:
+            check = pd.DataFrame()
+        if not check.empty:
+            pooled = check.groupby("group", sort=False).apply(lambda d: pd.Series({
+                "companies": d.n_companies.sum(),
+                "share_runoff_over_20": (d.share_runoff_over_20 * d.n_companies).sum() / d.n_companies.sum(),
+                "median_abs_runoff": (d.median_abs_runoff * d.n_companies).sum() / d.n_companies.sum()}),
+                include_groups=False).reset_index()
+            fig = go.Figure(go.Bar(
+                y=pooled.group, x=pooled.share_runoff_over_20, orientation="h",
+                marker_color=COLORS["chain_ladder"], hovertemplate="%{x:.0%}<extra></extra>",
+                text=[f"{v:.0%} of {int(n)}" for v, n in zip(pooled.share_runoff_over_20, pooled.companies,
+                                                              strict=True)],
+                textposition="outside"))
+            fig.update_layout(xaxis_tickformat=".0%", xaxis_range=[0, 1], showlegend=False,
+                              yaxis_autorange="reversed", **{**PLOT_LAYOUT, "hovermode": "y unified"})
+            st.subheader("Hindsight check: did flagged companies' reserves turn out worse?")
+            st.caption(f"Close years {check.close_year.min()}-{check.close_year.max()}, material companies. "
+                       "Share whose booked reserve differed by more than 20% from the hindsight reserve "
+                       "(booked incurred at development year 10). Uses data after the close, so it tests the "
+                       "model and is not available at a real close.")
+            st.plotly_chart(fig, width="stretch")
+            with st.expander("Table view"):
+                st.dataframe(check.style.format({"median_abs_runoff": "{:.1%}", "share_runoff_over_20": "{:.0%}",
+                                                 "n_not_caught_by_rules": "{:.0f}"}, na_rep=""),
+                             width="stretch", hide_index=True)
 
 # --------------------------------------------------------------------------- AI commentary
 with ai_tab:

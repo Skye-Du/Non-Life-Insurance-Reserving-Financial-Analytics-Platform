@@ -119,12 +119,17 @@ what needs attention before sign-off. It uses only data known at the close date.
 - *Actual vs expected (A/E)*: above 1 means more claims development than last year's model expected.
 - *Model vs booked*: booked reserve compared with the three methods. Booked below all three is flagged.
 - *Exceptions*: automatic flags, high severity first. Filter by severity, level or rule.
+- *Unusual patterns (ML)*: companies whose movements in the year, taken together, are unusual for their line
+  (rule ANOMALY). The table lists the drivers in plain words. In the heatmap, orange means above the line's
+  typical company and blue means below. The *hindsight check* shows whether flagged companies' reserves later
+  turned out worse than those of other companies.
 - *AI commentary*: a draft narrative written by Claude. Every number in it is inserted from the close
   figures, not typed by the AI. It stays a **draft** until a named reviewer ticks the confirmation and
   approves it. Read it against the tables before approving.
 
 **Watch out for:** the commentary may suggest possible drivers of a movement; these are prompts to
-investigate, not conclusions.
+investigate, not conclusions. An anomaly flag means "unusual, take a look", not "wrong". Many are explained by
+mergers, run-off books or changes in reinsurance.
 
 ## Ask the Data
 
@@ -162,6 +167,7 @@ report, check the table under **How this was answered**.
 | Learned blend (ML) | Weighted average of the methods, with weights learned from their past accuracy |
 | A/E | Actual / expected development |
 | Cession rate | Share of premium passed to reinsurers |
+| Anomaly (ML) | A company whose combination of movements in the year is rare for its line |
 
 ## Limitations
 
