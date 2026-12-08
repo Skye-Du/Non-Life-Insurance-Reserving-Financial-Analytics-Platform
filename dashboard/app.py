@@ -7,8 +7,10 @@ from reserving_platform.reporting import kpis
 from common import (
     COLORS,
     LABELS,
+    ML_METHODS,
     PLOT_LAYOUT,
     POINT_METHODS,
+    TRADITIONAL_METHODS,
     feedback_form,
     money,
     page_help,
@@ -42,10 +44,17 @@ methods = [m for m in POINT_METHODS if (res.method == m).any()]   # DeepTriangle
 by_method = {m: res[res.method == m] for m in methods + ["mack"]}
 
 st.subheader("Point estimates")
-c = st.columns(len(methods) + 1)
+# Same four-column grid as the Mack row: losses to date + traditional methods, then the ML methods
+c = st.columns(4)
 c[0].metric(f"{value_type.title()} to date", money(by_method["chain_ladder"].latest.sum()))
-for col, m in zip(c[1:], methods, strict=True):
+for col, m in zip(c[1:], [m for m in methods if m in TRADITIONAL_METHODS], strict=False):
     col.metric(f"{LABELS[m]} reserve", money(by_method[m].ibnr.sum()))
+ml = [m for m in methods if m in ML_METHODS]
+if ml:
+    st.caption("Machine learning methods")
+    c = st.columns(4)
+    for col, m in zip(c, ml, strict=False):
+        col.metric(f"{LABELS[m]} reserve", money(by_method[m].ibnr.sum()))
 
 st.subheader("Reserve uncertainty (Mack)")
 c = st.columns(4)
