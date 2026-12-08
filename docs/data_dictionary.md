@@ -65,6 +65,9 @@ One file per line of business. The line is taken from the file name prefix:
 | model_blend_weights | valuation x lob x value type x age bucket x method: learned blend weight, n_obs, basis (age group / line / equal) | `modelling/blend.py` |
 | model_ml_importance | current valuation x value type x feature: gradient boosting permutation importance | `modelling/ml.py` |
 | model_ml_projections | current valuation: projected future cells (level x lob x company x value type x method x accident year x lag) for the ML methods | `modelling/run_models.py` |
+| model_deep_results | DeepTriangle results (same layout as model_reserve_results), copied into it by `make deep` and `make model` | `modelling/deep_triangle.py` |
+| model_deep_projections | current valuation: DeepTriangle projected future cells | `modelling/deep_triangle.py` |
+| model_deep_history | valuation x network x epoch: hold-out loss during training | `modelling/deep_triangle.py` |
 | mart_reserve_adequacy (view) | level x lob x company at the current valuation: booked, hindsight and modelled reserves and loss ratios | `sql/models/04` |
 
 ### model_reserve_results columns
@@ -73,7 +76,7 @@ One file per line of business. The line is taken from the file name prefix:
 |---|---|
 | valuation_year | Year-end the triangle was valued at (only cells with calendar_year <= this were used) |
 | level | `industry` (all eligible companies summed per line) or `company` |
-| method | `chain_ladder`, `bornhuetter_ferguson`, `cape_cod`, `mack`, `gradient_boosting`, `ml_blend` (machine learning; elr is empty and cdf = ultimate / latest) |
+| method | `chain_ladder`, `bornhuetter_ferguson`, `cape_cod`, `mack`, `gradient_boosting`, `ml_blend`, `deep_triangle` (machine learning; elr is empty and cdf = ultimate / latest) |
 | latest | Losses to date (latest diagonal) |
 | premium | Net earned premium for the accident year |
 | ultimate / ibnr | Projected ultimate (to the valuation's horizon lag) and reserve = ultimate − latest |

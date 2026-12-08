@@ -17,6 +17,7 @@ import pandas as pd
 from reserving_platform.config import get_settings
 from reserving_platform.database.connection import get_connection, run_sql_dir
 from reserving_platform.modelling import blend
+from reserving_platform.modelling.deep_triangle import merge_into_results
 from reserving_platform.modelling.methods import OUTPUT_COLUMNS, run_all
 from reserving_platform.modelling.ml import VALUES, gradient_boosting
 from reserving_platform.modelling.triangles import build_triangle, industry_triangle, load_development
@@ -95,6 +96,7 @@ def run() -> pd.DataFrame:
             con.execute(f"CREATE OR REPLACE TABLE {name} AS SELECT * FROM tmp_df")
             con.unregister("tmp_df")
     run_sql_dir("models")   # backtest views comparing results with actual outcomes
+    merge_into_results()     # keep DeepTriangle results (from `make deep`), if any, in the results table
 
     print(f"{len(results):,} result rows in {time.time() - start:.0f}s")
     now = results[(results.valuation_year == current) & (results.level == "industry")]

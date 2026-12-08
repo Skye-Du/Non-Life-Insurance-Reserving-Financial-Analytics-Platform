@@ -38,12 +38,13 @@ except Exception as e:  # database not built yet
 
 st.caption(f"CAS Schedule P data valued at 31 Dec {valuation}. Amounts in USD thousands. "
            f"Reserves are projected to lag 10 with no tail factor.")
-by_method = {m: res[res.method == m] for m in POINT_METHODS + ["mack"]}
+methods = [m for m in POINT_METHODS if (res.method == m).any()]   # DeepTriangle only after `make deep`
+by_method = {m: res[res.method == m] for m in methods + ["mack"]}
 
 st.subheader("Point estimates")
-c = st.columns(len(POINT_METHODS) + 1)
+c = st.columns(len(methods) + 1)
 c[0].metric(f"{value_type.title()} to date", money(by_method["chain_ladder"].latest.sum()))
-for col, m in zip(c[1:], POINT_METHODS, strict=True):
+for col, m in zip(c[1:], methods, strict=True):
     col.metric(f"{LABELS[m]} reserve", money(by_method[m].ibnr.sum()))
 
 st.subheader("Reserve uncertainty (Mack)")
@@ -58,7 +59,7 @@ c[3].metric("Actual reserve needed", money(by_method["chain_ladder"].actual_rese
 # Reserve by accident year: methods side by side, Mack 5-95% range on the chain ladder bar
 mk = by_method["mack"].set_index("accident_year")
 fig = go.Figure()
-for m in POINT_METHODS:
+for m in methods:
     d = by_method[m]
     bar = dict(x=d.accident_year, y=d.ibnr, name=LABELS[m], marker_color=COLORS[m],
                hovertemplate="%{y:,.0f}")

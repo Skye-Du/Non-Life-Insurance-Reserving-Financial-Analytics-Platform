@@ -21,7 +21,8 @@ GENERAL_NOTES = """\
 - Methods: chain_ladder, bornhuetter_ferguson, cape_cod, mack (mack = chain ladder ultimate plus std error),
   gradient_boosting (machine learning model of development pooled across companies) and ml_blend (weighted
   average of chain_ladder, bornhuetter_ferguson, cape_cod and gradient_boosting; weights learned per line,
-  value type and accident-year age).
+  value type and accident-year age) and deep_triangle (DeepTriangle recurrent neural network, Kuo 2019;
+  present only once it has been trained).
   value_type: 'paid' or 'incurred' (incurred = reported/case-incurred).
 - Model results exist for several valuation years (backtesting). For "current" figures use
   valuation_year = 2007.

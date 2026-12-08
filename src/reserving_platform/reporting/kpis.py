@@ -13,6 +13,10 @@ def valuation_years() -> list[int]:
     return query("SELECT DISTINCT valuation_year FROM model_reserve_results ORDER BY 1").valuation_year.tolist()
 
 
+def methods_available() -> set[str]:
+    return set(query("SELECT DISTINCT method FROM model_reserve_results").method)
+
+
 def lines_of_business() -> pd.DataFrame:
     return query("SELECT lob, lob_name FROM dim_line_of_business ORDER BY lob_name")
 
@@ -115,9 +119,10 @@ def future_development(lob: str, grcode: int | None, value_type: str, method: st
     from reserving_platform.modelling.methods import project_triangle
 
     v = current_valuation()
-    if method in ("gradient_boosting", "ml_blend"):     # projected cell by cell, stored by run_models
+    if method in ("gradient_boosting", "ml_blend", "deep_triangle"):   # projected cell by cell
+        table = "model_deep_projections" if method == "deep_triangle" else "model_ml_projections"
         long = query(f"""
-            SELECT accident_year, development_lag, value FROM model_ml_projections
+            SELECT accident_year, development_lag, value FROM {table}
             WHERE lob = '{lob}' AND value_type = '{value_type}' AND method = '{method}'
               AND valuation_year = {v} AND {_who(grcode)}
         """)

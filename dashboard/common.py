@@ -6,16 +6,17 @@ from reserving_platform.reporting import kpis
 # Colour follows the entity on every page (never re-assigned by rank).
 # Categorical slots 1-3 of the reference palette, in fixed order; actual outcome is neutral grey.
 COLORS = {"chain_ladder": "#257de0", "cape_cod": "#f47230", "bornhuetter_ferguson": "#00b894",
-          "booked": "#f2a600", "gradient_boosting": "#ee7fac", "ml_blend": "#008a17",
+          "booked": "#f2a600", "gradient_boosting": "#ee7fac", "ml_blend": "#008a17", "deep_triangle": "#6a4ce2",
           "actual": "#6b6b6b", "target": "#9c9c9c"}
 # Fixed categorical order (slots 1-6) for charts whose series are lines of business
 CATEGORICAL = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"]
 LABELS = {"chain_ladder": "Chain ladder", "cape_cod": "Cape Cod", "bornhuetter_ferguson": "Bornhuetter-Ferguson",
           "mack": "Mack", "gradient_boosting": "Gradient boosting (ML)", "ml_blend": "Learned blend (ML)",
+          "deep_triangle": "DeepTriangle (neural net)",
           "actual": "Actual"}
 TRADITIONAL_METHODS = ["chain_ladder", "bornhuetter_ferguson", "cape_cod"]   # Mack = chain ladder + uncertainty
-ML_METHODS = ["gradient_boosting", "ml_blend"]
-POINT_METHODS = TRADITIONAL_METHODS + ML_METHODS
+ML_METHODS = ["gradient_boosting", "ml_blend", "deep_triangle"]
+POINT_METHODS = TRADITIONAL_METHODS + ML_METHODS   # pages show only the methods present in the data
 # Chart titles are rendered with st.subheader, so the top margin only has to hold the legend.
 PLOT_LAYOUT = dict(template="plotly_white", hovermode="x unified", margin=dict(t=40, l=10, r=10, b=10),
                    legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, title_text=""))

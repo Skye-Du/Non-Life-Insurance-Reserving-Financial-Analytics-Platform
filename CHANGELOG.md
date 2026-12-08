@@ -1,5 +1,10 @@
 # What's new
 
+## 0.11 - 8 Dec 2026
+- **DeepTriangle**: the neural network reserving method of Kuo (2019), trained on all companies. It appears with
+  the other methods once trained (`make deep`). In the backtest it was the most accurate method on medical
+  malpractice and other liability paid reserves.
+
 ## 0.10 - 8 Dec 2026
 - **Anomaly detection in the close pack**: a machine learning model flags companies whose movements in the
   year are unusual for their line, with the reasons in plain words (new tab *Unusual patterns (ML)*,

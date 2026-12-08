@@ -22,7 +22,10 @@ column, value_type = BASES[basis]
 
 FUTURE_OPTIONS = {"None": None, "Chain ladder": "chain_ladder", "Bornhuetter-Ferguson": "bornhuetter_ferguson",
                   "Cape Cod": "cape_cod", "Gradient boosting (ML)": "gradient_boosting",
-                  "Learned blend (ML)": "ml_blend", "Actual outcome (hindsight)": "actual"}
+                  "Learned blend (ML)": "ml_blend", "DeepTriangle (neural net)": "deep_triangle",
+                  "Actual outcome (hindsight)": "actual"}
+if "deep_triangle" not in kpis.methods_available():
+    FUTURE_OPTIONS.pop("DeepTriangle (neural net)")                # not trained yet (`make deep`)
 future = None
 if value_type:
     choice = st.sidebar.selectbox("Future development", list(FUTURE_OPTIONS),

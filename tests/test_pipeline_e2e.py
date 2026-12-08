@@ -99,3 +99,17 @@ def test_close_pack_scores_anomalies_and_hindsight_check_runs(pipeline):
     assert len(anom) == 10 and anom.anomaly_score.notna().all()      # every eligible company is scored
     check = hindsight_check([get_settings()["close"]["close_year"]])
     assert set(check.group) == {"Flagged by anomaly model", "High-severity rule exception", "Neither"}
+
+
+def test_deep_triangle_results_reach_backtest_and_survive_model_rerun(pipeline, monkeypatch):
+    from reserving_platform.modelling import deep_triangle as dt
+    if not dt.torch_available():
+        pytest.skip("PyTorch not installed")
+    from reserving_platform.database.connection import query
+    from reserving_platform.modelling.run_models import run as run_models
+    monkeypatch.setattr(dt, "_cfg", lambda: {**dt.DEFAULTS, "hidden": 8, "epochs": 20, "n_models": 1})
+    dt.run()
+    n = query("SELECT COUNT(*) AS n FROM mart_backtest WHERE method = 'deep_triangle'").n.item()
+    assert n > 0
+    run_models()                                     # make model must not drop the DeepTriangle rows
+    assert query("SELECT COUNT(*) AS n FROM mart_backtest WHERE method = 'deep_triangle'").n.item() == n

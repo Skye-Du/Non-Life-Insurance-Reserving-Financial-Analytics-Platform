@@ -59,6 +59,7 @@ actually emerged. See [docs/data_dictionary.md](docs/data_dictionary.md) for eve
 make install     # into an activated Python >= 3.10 virtualenv
 make etl         # CSV -> DuckDB  (data/processed/reserving.duckdb)
 make model       # fit models at industry and company level
+make deep        # optional: DeepTriangle neural network (pip install -e ".[deep]" first; ~11 min)
 make close       # year-end close pack (add AI commentary: make close-ai)
 make dashboard   # http://localhost:8501
 make test
@@ -119,6 +120,37 @@ Gradient boosting does well on paid and is the most accurate method for individu
 learns to lean away from it there, which is the case for blending rather than picking one model. The
 dashboard's Method Backtest page shows the weights and the model's feature importance. Settings are under
 `modelling.machine_learning` in `settings.yaml`. They were not tuned on the backtest.
+
+### DeepTriangle (neural network)
+
+[deep_triangle.py](src/reserving_platform/modelling/deep_triangle.py) implements DeepTriangle
+(Kuo, 2019, *Risks* 7(3) 97), which was developed on the earlier release of this same CAS data. A GRU encoder reads
+each accident year's incremental paid and case reserves (as loss ratios) up to its current age. A GRU decoder,
+fed company and line embeddings, predicts every remaining development year. Two output heads predict paid and
+case reserves, so incurred = paid + case. The loss is masked squared error on observed targets only. Training
+uses early stopping on a hold-out of companies, and the result averages 5 networks.
+
+- **Optional dependency.** Install it with `pip install -e ".[deep]"` and train with `make deep` (about 11 minutes on
+  a laptop CPU for six valuations). Results go to `model_deep_results` and are merged into
+  `model_reserve_results`; `make model` keeps them. Pages show DeepTriangle only once it has been trained.
+- **Differences from the paper.** One network covers all six lines, with a line embedding, instead of one per line.
+  Layers are smaller (32 units). The loss is weighted by sqrt(premium). The paper averaged 100 networks; this
+  averages 5. Single networks vary by up to 40 points on a line, so averaging matters.
+- **No leakage.** Training samples cut each accident year at every observed age, using cells up to the
+  valuation only.
+- **Intel Macs.** PyTorch's last macOS x86 build is 2.2.2, made for NumPy 1. It still runs here because
+  arrays are passed as lists when the NumPy bridge is unavailable. Expect a NumPy warning on import.
+
+| Mean abs. error, 2002-2007 | Chain ladder | Cape Cod | Gradient boosting | Learned blend | DeepTriangle |
+|---|---|---|---|---|---|
+| Industry paid | 17.9% | 9.6% | 7.6% | **7.2%** | 7.3% |
+| Industry incurred | 24.0% | 19.8% | 22.6% | **13.4%** | 20.3% |
+| Company paid (median) | 50.5% | 44.0% | **34.4%** | 35.1% | 35.4% |
+| Company incurred (median) | 79.9% | 80.2% | 93.8% | 81.8% | **75.9%** |
+
+DeepTriangle is the most accurate method on industry paid for medical malpractice (2.9%) and other liability
+(5.5%), and the best on company-level incurred. It is weak on product liability (17.7% paid, 38.2% incurred).
+DeepTriangle is not yet part of the learned blend: adding it would mean training it at three more valuations.
 
 ## Reinsurance & financial analytics
 
@@ -243,6 +275,7 @@ page's help panel has no matching section in the user guide.
 
 ## Roadmap
 
+- [ ] DeepTriangle in the learned blend; more networks in the average
 - [ ] Anomaly detection on individual triangle cells (data quality at load time)
 - [ ] Uncertainty ranges for the ML methods (quantile gradient boosting or bootstrap)
 - [ ] Bootstrap ODP reserve distributions and checks on how well those ranges are calibrated

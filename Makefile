@@ -1,4 +1,4 @@
-.PHONY: install etl model close close-ai eval-assistant dashboard test lint all
+.PHONY: install etl model deep close close-ai eval-assistant dashboard test lint all
 
 install:
 	pip install --upgrade pip
@@ -9,6 +9,9 @@ etl:
 
 model:
 	python -m reserving_platform.modelling.run_models
+
+deep:  # DeepTriangle neural network (needs PyTorch: pip install -e ".[deep]"); takes minutes
+	python -m reserving_platform.modelling.deep_triangle
 
 close:
 	python -m reserving_platform.close.run_close

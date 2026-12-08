@@ -41,6 +41,13 @@ modelling:
     blend_lookback_years: 3
     blend_min_rows: 30           # observations needed for an age group's own weights (else the line's)
     blend_shrinkage: 0.1         # pull towards equal weights; 0 = none
+  deep_triangle:                 # Kuo (2019) recurrent neural network, `make deep` (modelling/deep_triangle.py)
+    hidden: 32                   # GRU units in encoder and decoder
+    batch_size: 512
+    epochs: 200                  # maximum; training stops early when the hold-out loss stops improving
+    patience: 15
+    n_models: 5                  # networks averaged (different random starts)
+    holdout_share: 0.15          # companies held out for early stopping
 
 close:
   # Year-end close analysed by the close pack (prior valuation = close year - 1)

@@ -16,7 +16,7 @@ from reserving_platform.reporting.formatting import money, pct, ratio
 
 METHOD_NAMES = {"chain_ladder": "chain ladder", "bornhuetter_ferguson": "Bornhuetter-Ferguson",
                 "cape_cod": "Cape Cod", "gradient_boosting": "gradient boosting (ML)",
-                "ml_blend": "learned blend (ML)"}
+                "ml_blend": "learned blend (ML)", "deep_triangle": "DeepTriangle (neural net)"}
 
 
 @dataclass

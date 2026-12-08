@@ -21,11 +21,12 @@ value_type = st.sidebar.radio("Loss basis", ["paid", "incurred"], format_func=st
 summary = kpis.backtest_summary(level, value_type)
 metric = "reserve_error_pct" if level == "industry" else "median_abs_error_pct"
 metric_label = "Total reserve error" if level == "industry" else "Median absolute company error"
+methods = [m for m in POINT_METHODS if (summary.method == m).any()]
 
 # 1. Error over valuation years for the selected line
 d = summary[summary.lob == lob]
 fig = go.Figure()
-for m in POINT_METHODS:
+for m in methods:
     dm = d[d.method == m]
     fig.add_scatter(x=dm.valuation_year, y=dm[metric], name=LABELS[m], mode="lines+markers",
                     line=dict(color=COLORS[m], width=2), marker=dict(size=8), hovertemplate="%{y:.1%}")
@@ -40,7 +41,7 @@ years = sorted(summary.valuation_year.unique())
 v = st.select_slider("Valuation year", options=years, value=years[-1])
 dv = summary[summary.valuation_year == v]
 fig = go.Figure()
-for m in POINT_METHODS:
+for m in methods:
     dm = dv[dv.method == m]
     fig.add_bar(y=dm.lob_name, x=dm[metric], name=LABELS[m], orientation="h",
                 marker_color=COLORS[m], hovertemplate="%{x:.1%}")

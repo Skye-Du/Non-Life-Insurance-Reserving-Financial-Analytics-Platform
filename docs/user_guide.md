@@ -87,6 +87,9 @@ used at each year-end from 2002 to 2007.
   The **learned blend** is a weighted average of the four other methods. The weights chart shows how much
   it trusts each method for young and mature accident years. The weights are learned only from data known at
   that year-end. *What drives the gradient boosting model* lists the inputs it relies on most.
+- **DeepTriangle** (if your administrator has trained it) is a neural network from the actuarial research
+  literature (Kuo, 2019). It reads each accident year's development so far and predicts the rest, for paid and
+  case reserves together.
 
 **Watch out for:** a method that wins on one line can fail on another (chain ladder is strong on private
 passenger auto but under-reserved medical malpractice by about 50-60%). The ML methods have no reserve
@@ -165,6 +168,7 @@ report, check the table under **How this was answered**.
 | Mack | Chain ladder plus a statistical estimate of its uncertainty |
 | Gradient boosting (ML) | Machine learning model of claims development trained on all companies together |
 | Learned blend (ML) | Weighted average of the methods, with weights learned from their past accuracy |
+| DeepTriangle | Neural network that predicts each accident year's future development from its past |
 | A/E | Actual / expected development |
 | Cession rate | Share of premium passed to reinsurers |
 | Anomaly (ML) | A company whose combination of movements in the year is rare for its line |
