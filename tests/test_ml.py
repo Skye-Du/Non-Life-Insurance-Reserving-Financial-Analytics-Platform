@@ -147,3 +147,14 @@ def test_apply_weights_is_a_weighted_average_and_skips_missing_methods():
     assert ult[2007] == pytest.approx(125)          # 0.75 x 100 + 0.25 x 200
     assert ult[2006] == pytest.approx(90)           # m2 missing -> m1 only
     assert (out.method == "ml_blend").all()
+
+
+def test_fits_when_a_feature_has_no_values():
+    """Two accident years only: the company leave-one-out averages are all missing (scikit-learn >= 1.9 cannot bin
+    an all-missing feature, so the model holds them constant)."""
+    df = _fact(10).query("accident_year >= 2006")
+    model = DevelopmentModel(SMALL_LEAVES).fit(development_panel(df))
+    assert {"company_step_paid", "company_step_incurred"} == set(model.empty_)   # line averages: other companies
+    assert model.X_[model.empty_].eq(0).all().all()
+    res, _, _ = gradient_boosting(df, VALUATION, SMALL_LEAVES)
+    assert res.ultimate.notna().all()

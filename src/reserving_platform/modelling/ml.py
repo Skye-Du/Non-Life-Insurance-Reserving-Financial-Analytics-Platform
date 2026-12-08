@@ -108,7 +108,11 @@ class DevelopmentModel:
         pairs = _training_pairs(panel)
         self.company, self.line = _step_stats(pairs)
         self.lobs = sorted(panel.lob.unique())
-        self.X_ = _features(pairs, self.company, self.line, self.lobs, leave_one_out=True)
+        X = _features(pairs, self.company, self.line, self.lobs, leave_one_out=True)
+        # A feature with no values at all (e.g. the leave-one-out averages when only two accident years are
+        # known) carries no information, and scikit-learn >= 1.9 cannot bin it: hold it constant instead.
+        self.empty_ = [c for c in FEATURES if c != "lob" and X[c].isna().all()]
+        self.X_ = self._fill_empty(X)
         self.w_ = pairs.premium.to_numpy()
         self.y_, self.models = {}, {}
         for v in VALUES:
@@ -120,6 +124,9 @@ class DevelopmentModel:
             ).fit(self.X_, self.y_[v], sample_weight=self.w_)
         return self
 
+    def _fill_empty(self, X: pd.DataFrame) -> pd.DataFrame:
+        return X.assign(**{c: 0.0 for c in self.empty_}) if self.empty_ else X
+
     def project(self, panel: pd.DataFrame, horizon: int) -> pd.DataFrame:
         """Expected cumulative paid and incurred at every future lag up to `horizon`.
 
@@ -128,7 +135,7 @@ class DevelopmentModel:
         state = panel.groupby(KEYS).tail(1).copy()
         out = []
         while not (state := state[state.lag < horizon]).empty:
-            X = _features(state, self.company, self.line, self.lobs, leave_one_out=False)
+            X = self._fill_empty(_features(state, self.company, self.line, self.lobs, leave_one_out=False))
             prem = state.premium.where(state.premium > 0, 0)
             state = state.copy()
             for v in VALUES:
